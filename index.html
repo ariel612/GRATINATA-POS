@@ -6,7 +6,7 @@
 <title>Gratinata POS</title>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, push, onValue, set, update, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, push, onValue, set, update, remove, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 const firebaseConfig = {
   apiKey: "AIzaSyB0kxcY3i2oePOhsh7Ufq4Cka4vWWB9iig",
   authDomain: "gratinata-pos.firebaseapp.com",
@@ -18,7 +18,7 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
-window._db=db;window._ref=ref;window._push=push;window._onValue=onValue;window._set=set;window._update=update;window._remove=remove;window._dbReady=true;
+window._db=db;window._ref=ref;window._push=push;window._onValue=onValue;window._set=set;window._update=update;window._remove=remove;window._get=get;window._dbReady=true;
 window.dispatchEvent(new Event("dbReady"));
 </script>
 <style>
@@ -2014,7 +2014,52 @@ function prevRange(a,b){
   return[pa,pb];
 }
 function ordersIn(a,b){
-  return orders.filter(o=>{const d=odate(o);return d&&d>=a&&d<=b;});
+  const live=orders.filter(o=>{const d=odate(o);return d&&d>=a&&d<=b;});
+  return[...live,...histInRange(a,b)];
+}
+
+// ── HISTÓRICO (ventas importadas de Fudo, en "historico/<año>", fuera de "orders" ──
+// para no cargarlas siempre en todos los dispositivos. Se piden solo al consultar
+// un período que las necesita, y nunca entran en arqueos/cajas (que usan orders directo).
+let HIST={},histPending=new Set();
+// Cada venta histórica se guarda como arreglo compacto (sin nombres de campo repetidos) para
+// pesar menos en Firebase: [id,tipo('M'/'D'/'L'),mesa,personas,cliente,nombreDelivery,medioPago,
+// total,descuento,propina,envío,fecha,horaInicio,horaCierre,ts,anulada(0/1),[[cant,nombre,precio],...]]
+const HIST_TYPE={M:"mostrador",D:"delivery",L:"mesa"};
+function histDecodeYear(arr){
+  return(arr||[]).map(r=>({
+    id:r[0],type:HIST_TYPE[r[1]]||"mostrador",table:r[2]||null,guests:r[3]||null,
+    client:r[4]||"",dlName:r[5]||"",method:r[6]||"",total:r[7]||0,
+    disc:r[8]||0,tip:r[9]||0,fee:r[10]||0,
+    date:r[11],time:r[12],startTime:r[12],closeTime:r[13]||"",
+    ts:r[14]||0,hour:r[12]?parseInt(r[12].slice(0,2)):0,voided:!!r[15],
+    items:(r[16]||[]).map(it=>({qty:it[0],name:it[1],price:it[2]})),
+    status:"done",_hist:true,
+  }));
+}
+function histYearsFor(a,b){const ys=[];for(let y=a.getFullYear();y<=b.getFullYear();y++)ys.push(y);return ys;}
+function histInRange(a,b){
+  let out=[];
+  histYearsFor(a,b).forEach(y=>{if(HIST[y])out=out.concat(HIST[y]);});
+  return out.filter(o=>{const d=odate(o);return d&&d>=a&&d<=b;});
+}
+function rerenderForHist(){
+  if(activeTab==="ventas")renderVentas();
+  else if(activeTab==="rep-ventas"||activeTab==="rep-productos"||activeTab==="rep-mesas")renderReportes();
+}
+function ensureHist(years){
+  const need=years.filter(y=>!(y in HIST)&&!histPending.has(y));
+  if(!need.length)return;
+  need.forEach(y=>{
+    histPending.add(y);
+    if(!(dbReady&&window._db&&window._get)){histPending.delete(y);return;}
+    window._get(window._ref(window._db,"historico/"+y)).then(snap=>{
+      const v=snap.val();
+      HIST[y]=histDecodeYear(v);
+      histPending.delete(y);
+      rerenderForHist();
+    }).catch(()=>{HIST[y]=[];histPending.delete(y);});
+  });
 }
 const valid=l=>l.filter(o=>!o.voided);
 const turnoOf=o=>(o.hour??0)<17?"Almuerzo":"Cena";
@@ -2059,6 +2104,7 @@ function hBars(items,{fmtv=fmt}={}){
 function vfSet(k,v){VF[k]=v;if(k!=="sel")VF.sel=null;renderVentas();}
 function histOrders(){
   const[a,b]=periodRange(VF.period,VF.from,VF.to);
+  ensureHist(histYearsFor(a,b));
   let l=ordersIn(a,b);
   if(VF.estado==="Eliminada")l=l.filter(o=>o.voided);
   else if(VF.estado==="Cerrada")l=l.filter(o=>!o.voided);
@@ -2100,7 +2146,7 @@ function renderVentas(){
       <div class="vh-th"><span>Inicio</span><span>Cierre</span><span>Estado</span><span>Mesa</span><span>Cliente</span><span style="text-align:right">Total</span></div>
       ${l.length?l.map(o=>{
         const c=o.type==="mesa"?(TABLES.find(t=>t.id===o.table)?.name||o.table):(o.type==="delivery"?"🛵":"🏪");
-        return`<div class="vh-row ${String(o.id)===String(VF.sel)?"on":""} ${o.voided?"void":""}" onclick="vfSelect('${o.id}','${o._k||""}')"><span><b>${o.date?.slice(0,5)||""} ${esc(o.startTime||o.time||"")}</b></span><span>${esc(o.closeTime||"")}</span><span class="${o.voided?"st-x":"st-ok"}">${o.voided?"Eliminada":"Cerrada"}</span><span>${esc(String(c))}</span><span>${esc(o.client||o.dlName||"")}</span><span style="text-align:right;font-weight:700">${fmt(o.total)}</span></div>`;
+        return`<div class="vh-row ${String(o.id)===String(VF.sel)?"on":""} ${o.voided?"void":""}" onclick="vfSelect('${o.id}','${o._k||""}')"><span><b>${o.date?.slice(0,5)||""} ${esc(o.startTime||o.time||"")}</b>${o._hist?' <small style="color:var(--mt)">· Fudo</small>':""}</span><span>${esc(o.closeTime||"")}</span><span class="${o.voided?"st-x":"st-ok"}">${o.voided?"Eliminada":"Cerrada"}</span><span>${esc(String(c))}</span><span>${esc(o.client||o.dlName||"")}</span><span style="text-align:right;font-weight:700">${fmt(o.total)}</span></div>`;
       }).join(""):'<div class="rp-empty" style="padding:30px">No hay ventas en este período</div>'}
     </div>
   </div>
@@ -2112,8 +2158,8 @@ function histDetail(o){
   const adm=currentUser?.role==="admin";
   const items=o.items||[];
   const tipLbl=TYPE_LBL[o.type]||o.type;
-  return`<div class="vd-hdr"><b>VENTA</b>
-    <span><button title="Reimprimir recibo" onclick="reprintOrder('${o.id}','${o._k||""}')">🖨</button>${adm&&!o.voided?`<button title="Anular venta" onclick="openVoid('${o.id}')">🗑</button>`:""}</span></div>
+  return`<div class="vd-hdr"><b>VENTA${o._hist?' <small style="color:var(--mt);font-weight:400">· importada de Fudo</small>':""}</b>
+    <span>${o._hist?"":`<button title="Reimprimir recibo" onclick="reprintOrder('${o.id}','${o._k||""}')">🖨</button>`}${adm&&!o.voided&&!o._hist?`<button title="Anular venta" onclick="openVoid('${o.id}')">🗑</button>`:""}</span></div>
     <div class="vd-body">
     <div class="vd-kv"><span>Hora Inicio</span><b>${esc(o.date||"")} ${esc(o.startTime||o.time||"")}</b></div>
     <div class="vd-kv"><span>Hora de cierre</span><b>${esc(o.closeTime||"—")}</b></div>
@@ -2284,6 +2330,7 @@ function repHead(extra=""){
 function renderReportes(){
   const el=$("v-reportes");if(!el)return;
   const tab=activeTab;
+  const[ra,rb]=periodRange(RF.period,RF.from,RF.to);ensureHist(histYearsFor(ra,rb));
   el.innerHTML=`<div class="pg">${tab==="rep-productos"?repProductos():tab==="rep-mesas"?repMesas():repVentas()}</div>`;
 }
 function repVentas(){
