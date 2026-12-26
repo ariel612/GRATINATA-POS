@@ -217,18 +217,46 @@ try{
  const app=A.initializeApp(FIREBASE_CFG);FB={A,Au,D,app,auth:Au.getAuth(app),db:D.getDatabase(app)};S.mode='firebase';
  try{await withTO(Au.signInAnonymously(FB.auth),8000)}catch(e){S.authErr=e.code||e.message}
 }catch(e){console.warn('Firebase no disponible, modo local',e);FB=null}
+/* ===== Guardado sin internet =====
+   cache: última copia conocida de los datos (para abrir sin internet)
+   outbox: cambios que la base de datos aún no confirma; se reenvían hasta que confirme */
+const OFF={online:false,failed:false,got:{},cache:{},subs:{},flight:new Set()};
+const OB='gpos_outbox',CK=p=>'gpos_cache_'+p;
+const readJSON=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const keepLocal=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('⚠ No se pudo guardar en este equipo: memoria llena',8000)}};
+const outbox=()=>readJSON(OB,[]);
+// Mientras no haya datos del servidor, los cambios se aplican sobre la copia guardada
+function applyLocal(w,only){const touched=new Set();
+ for(const [p,v] of Object.entries(w)){const [root,...ks]=p.split('/');if(!OFF.subs[root]||OFF.got[root]||(only&&root!==only))continue;
+  if(!ks.length)OFF.cache[root]=v;else{let o=OFF.cache[root]??={};for(const x of ks.slice(0,-1)){if(o[x]==null||typeof o[x]!=='object')o[x]={};o=o[x]}const last=ks[ks.length-1];if(v===null)delete o[last];else o[last]=v}
+  touched.add(root)}
+ for(const r of touched){keepLocal(CK(r),OFF.cache[r]);OFF.subs[r](clean(OFF.cache[r]))}}
+function send(e){
+ if(OFF.flight.has(e.id))return Promise.resolve();OFF.flight.add(e.id);
+ return FB.D.update(FB.D.ref(FB.db),e.w).then(()=>{OFF.flight.delete(e.id);const rest=outbox().filter(x=>x.id!==e.id);keepLocal(OB,rest);const was=OFF.failed;if(!rest.length)OFF.failed=false;if(S.offline||was)softRender()},
+  err=>{OFF.flight.delete(e.id);OFF.failed=true;softRender();throw err})}
+function write(paths,volatile){
+ const w=clean(paths);if(volatile)return FB.D.update(FB.D.ref(FB.db),w);
+ const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),w};keepLocal(OB,[...outbox(),e]);
+ const p=send(e);applyLocal(w);if(S.offline)softRender();return p}
+function flush(){if(FB&&FB.auth.currentUser)outbox().forEach(e=>send(e).catch(writeErr))}
 const DB={
- listen(p,cb){if(FB){FB.D.onValue(FB.D.ref(FB.db,p),s=>{S.netErr='';cb(s.val())},e=>{S.netErr=(e.code||'')+' '+(e.message||'');render()})}else{(L.subs[p]??=[]).push(cb);cb(clean(lget(p)))}},
- set(p,v){return FB?FB.D.set(FB.D.ref(FB.db,p),clean(v)):(lset(p,v),lnotify(),Promise.resolve())},
- multi(o){return FB?FB.D.update(FB.D.ref(FB.db),clean(o)):(Object.entries(o).forEach(([k,v])=>lset(k,v)),lnotify(),Promise.resolve())},
+ listen(p,cb){
+  if(!FB){(L.subs[p]??=[]).push(cb);setTimeout(()=>cb(clean(lget(p))),0);return}
+  OFF.subs[p]=cb;OFF.cache[p]=readJSON(CK(p),null);
+  FB.D.onValue(FB.D.ref(FB.db,p),s=>{if(!OFF.online&&!OFF.got[p])return;OFF.got[p]=true;S.netErr='';keepLocal(CK(p),s.val());cb(s.val())},e=>{S.netErr=(e.code||'')+' '+(e.message||'');render()});
+  setTimeout(()=>{if(OFF.got[p])return;outbox().forEach(e=>applyLocal(e.w,p));if(OFF.cache[p]!=null)cb(clean(OFF.cache[p]))},0)},
+ set(p,v){return FB?write({[p]:v}):(lset(p,v),lnotify(),Promise.resolve())},
+ multi(o,volatile){return FB?write(o,volatile):(Object.entries(o).forEach(([k,v])=>lset(k,v)),lnotify(),Promise.resolve())},
  key(p){return FB?FB.D.push(FB.D.ref(FB.db,p)).key:Date.now().toString(36)+Math.random().toString(36).slice(2,8)},
  async get(p,limit,to=10000){if(FB){const {ref,get,query,limitToLast}=FB.D;const r=limit?query(ref(FB.db,p),limitToLast(limit)):ref(FB.db,p);return (await withTO(get(r),to)).val()}return clean(lget(p))},
 };
 const writeErr=e=>{const m=(e&&(e.code||e.message))||'error';if(/permission/i.test(m)){S.netErr=m;render()}toast('No se pudo guardar: '+m,4000)};
-if(FB)FB.D.onValue(FB.D.ref(FB.db,'.info/connected'),s=>{S.conn=!!s.val();render()});
+let offT;
+if(FB)FB.D.onValue(FB.D.ref(FB.db,'.info/connected'),s=>{S.conn=!!s.val();OFF.online=S.conn;if(S.conn)(async()=>{try{if(!FB.auth.currentUser)await FB.Au.signInAnonymously(FB.auth);S.authErr='';flush()}catch(e){S.authErr=e.code||e.message;render()}})();clearTimeout(offT);if(S.conn)S.offline=false;else offT=setTimeout(()=>{S.offline=true;toast('Sin conexión con la base de datos: revisa el internet',6000);softRender()},5000);setTimeout(render,0)});
 async function nextNum(){
  if(!FB){const n=(lget('counter')||0)+1;lset('counter',n);lnotify();return n}
- try{const r=await withTO(FB.D.runTransaction(FB.D.ref(FB.db,'counter'),v=>(v||0)+1),3000);return r.snapshot.val()}
+ try{if(!OFF.online)throw 0;const r=await withTO(FB.D.runTransaction(FB.D.ref(FB.db,'counter'),v=>(v||0)+1),3000);return r.snapshot.val()}
  catch(e){const n=(+localStorage.gpos_ln||0)+1;localStorage.gpos_ln=n;return 'L'+n}
 }
 let seeding=false;
@@ -238,6 +266,7 @@ DB.listen(CFG,v=>{
  if(v&&v.menu&&v.users&&v.tables){S.cfg={menu:arr(v.menu),users:arr(v.users),tables:arr(v.tables),mods:v.mods?arr(v.mods).map(g=>({...g,cats:arr(g.cats),items:arr(g.items)})):DEF_MODS,riders:arr(v.riders),zones:v.zones?arr(v.zones):DEF_ZONES};S.loaded=true;try{localStorage.gpos7_cfg=JSON.stringify(S.cfg)}catch(e){}
   if(S.user){const u=S.cfg.users.find(x=>x.id===S.user.id);if(!u)logout();else if(u.role!==S.user.role){S.user={id:u.id,name:u.name,role:u.role};saveUser()}}}
  else{S.loaded=false;trySeed()}softRender()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
 let lastT=-1;
 const V7ST=['en_curso','pagando','cerrada'];
 DB.listen('orders',v=>{S.orders=Object.fromEntries(Object.entries(v||{}).filter(([,o])=>o&&V7ST.includes(o.status)));softRender()});
@@ -253,7 +282,7 @@ const modsFor=()=>Object.keys(MODS).filter(m=>S.user&&ROLE[S.user.role][m]);
 const subsFor=m=>{const r=ROLE[S.user.role][m];return MODS[m].subs.filter(s=>r===1||(Array.isArray(r)&&r.includes(s[0])))};
 const isAdmin=()=>S.user&&S.user.role==='admin';
 const saveUser=()=>localStorage.gpos_user=JSON.stringify(S.user);
-function logout(){S.user=null;S.pin='';S.sel=null;localStorage.removeItem('gpos_user');render()}
+function logout(){dropDraft('delivery');dropDraft('mostrador');S.user=null;S.pin='';S.sel=null;localStorage.removeItem('gpos_user');render()}
 function canEdit(){if(S.mode==='local'||S.loaded)return true;toast('Aún sin conexión con la base de datos');return false}
 const ICONS={
  rest:'<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 1-3 4-3 8h3v10M16 3v18"/>',
@@ -290,7 +319,7 @@ async function createOrder(type,extra){
  const k=DB.key('orders');const num=await nextNum();
  const o={num,ts:Date.now(),type,status:'en_curso',user:S.user.name,uid:S.user.id,items:{},disc:0,fee:0,...extra};
  if(type==='delivery')o.dstatus='prep';
- await DB.multi({['orders/'+k]:o}).catch(writeErr);S.orders[k]=o;return k;
+ DB.multi({['orders/'+k]:o}).catch(writeErr);S.orders[k]=o;return k;
 }
 let seqN=0;
 function addItems(k,list){
@@ -313,22 +342,34 @@ function sendComanda(k,print=true){
 
 /* ===== Render principal ===== */
 let pending=false;
+/* Borrador de "Nuevo pedido": sobrevive a los redibujados hasta crear o cancelar */
+const DRAFT={};
+const newForm=()=>$('#R form[data-form=new]');
+function saveDraft(){const f=newForm();if(!f||f.dataset.done)return;const v={};for(const el of f.elements)if(el.name)v[el.name]=el.value;DRAFT[f.dataset.type]=v}
+function restoreDraft(){const f=newForm();const v=f&&DRAFT[f.dataset.type];if(!v)return;for(const el of f.elements)if(el.name&&v[el.name]!==undefined)el.value=v[el.name]}
+function dropDraft(type){const f=newForm();if(f&&f.dataset.type===type)f.dataset.done='1';delete DRAFT[type]}
 function softRender(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&$('#app').contains(a)){pending=true;return}render()}
 document.addEventListener('focusout',()=>{if(pending){pending=false;setTimeout(()=>{const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render();else pending=true},60)}});
 function status(){if(S.mode==='local')return['warn','Modo local'];if(/permission/i.test(S.netErr))return['err','Acceso denegado'];if(!S.conn)return['warn','Sin conexión'];return['ok','En línea']}
 function render(){
  const app=$('#app');
+ saveDraft();
  if(!S.user){app.innerHTML=loginHTML();return}
  const mods=modsFor();if(!mods.includes(S.mod)){S.mod=mods[0];S.sub=subsFor(S.mod)[0][0]}
  const subs=subsFor(S.mod);if(!subs.find(s=>s[0]===S.sub))S.sub=subs[0][0];
  const [sc,sl]=status();
  const nT=Object.values(S.tickets).filter(t=>t.status==='nuevo').length;
  let banner='';
- if(S.mode==='firebase'&&(/permission/i.test(S.netErr)||S.authErr))banner=`<div class="banner"><b>Firebase rechazó el acceso.</b> En la consola de Firebase: (1) Authentication → Método de acceso → habilita <b>Anónimo</b>. (2) Realtime Database → Reglas → pega <code>{"rules":{".read":"auth != null",".write":"auth != null"}}</code> y publica.${S.authErr?' Detalle: '+esc(S.authErr):''}</div>`;
+ if(S.mode==='firebase'&&(/permission/i.test(S.netErr)||(S.authErr&&S.conn)))banner=`<div class="banner"><b>Firebase rechazó el acceso.</b> En la consola de Firebase: (1) Authentication → Método de acceso → habilita <b>Anónimo</b>. (2) Realtime Database → Reglas → pega <code>{"rules":{".read":"auth != null",".write":"auth != null"}}</code> y publica.${S.authErr?' Detalle: '+esc(S.authErr):''}</div>`;
+ if(!banner&&S.mode==='local')banner=`<div class="banner"><b>⚠ No se pudo conectar con la base de datos (modo local).</b> Los pedidos que crees ahora quedan solo en este equipo: no llegan a cocina ni a otros equipos y no se sincronizan después. Revisa el internet y <button class="btn sm" data-act="reload">Reintentar</button></div>`;
+ else if(!banner&&S.mode==='firebase'){const n=outbox().length;
+  if(S.offline)banner=`<div class="banner"><b>⚠ Sin internet.</b> Ingresa y maneja los pedidos <b>solo desde recepción</b> (el equipo de la impresora). Los cambios quedan guardados en este equipo y se suben solos al volver la conexión.${n?` <b>Cambios por subir: ${n}</b>`:''}</div>`;
+  else if(OFF.failed&&n)banner=`<div class="banner"><b>⚠ Hay ${n} cambio(s) sin subir.</b> Siguen guardados en este equipo. <button class="btn sm" data-act="reload">Reintentar</button></div>`}
  app.innerHTML=`<div class="top"><div class="lg"><b>GRATI<br>NATA</b></div><div class="ic">${mods.map(m=>`<button class="${S.mod===m?'on':''}" title="${MODS[m].t}" data-act="mod" data-v="${m}">${svg(m)}${m==='cocina'&&nT?`<span class="bd">${nT}</span>`:''}</button>`).join('')}</div>
  <div class="rt"><span class="sq" title="${sl}"><i class="dot ${sc}"></i><span>${sl}</span></span><button class="sq" data-act="logout" title="Cerrar sesión">👤 <span>${esc(S.user.name)}</span></button></div></div>
  <div class="subn">${subs.map(s=>`<button class="${S.sub===s[0]?'on':''}" data-act="sub" data-v="${s[0]}">${s[1]}</button>`).join('')}${S.mod==='rest'&&S.sub==='mesas'?`<div class="srch">⌕<input id="tq" placeholder="Ir a mesa" value="${esc(S.tq)}"></div>`:''}</div>
  ${banner}<div class="split" id="split">${bodyHTML()}</div>`;
+ restoreDraft();
 }
 function bodyHTML(){
  if(S.mod==='rest')return `<div class="L" id="L">${S.sub==='mesas'?mesasHTML():S.sub==='delivery'?deliveryHTML():mostradorHTML()}</div><div class="R ${S.sel?'show':''}" id="R">${panelHTML()}</div>`;
@@ -341,7 +382,7 @@ function bodyHTML(){
  return '';
 }
 function renderList(){const l=$('#L');if(!l||S.mod!=='rest')return;const st=l.scrollTop;l.innerHTML=S.sub==='mesas'?mesasHTML():S.sub==='delivery'?deliveryHTML():mostradorHTML();l.scrollTop=st}
-function renderPanel(){const r=$('#R');if(!r)return;if(S.sub==='fudo'&&S.mod==='ventas'){r.className='R'+(H.sel!=null?' show':'');r.innerHTML=fudoPanel();return}const st=r.scrollTop;r.className='R'+((S.mod==='rest'?S.sel:S.vsel)?' show':'');r.innerHTML=S.mod==='rest'?panelHTML():ventaPanel();r.scrollTop=st}
+function renderPanel(){const r=$('#R');if(!r)return;saveDraft();if(S.sub==='fudo'&&S.mod==='ventas'){r.className='R'+(H.sel!=null?' show':'');r.innerHTML=fudoPanel();return}const st=r.scrollTop;r.className='R'+((S.mod==='rest'?S.sel:S.vsel)?' show':'');r.innerHTML=S.mod==='rest'?panelHTML():ventaPanel();restoreDraft();r.scrollTop=st}
 function loginHTML(){
  return`<div class="login"><div class="lg">GRATI<br>NATA</div><div style="color:#777">Ingresa tu PIN</div><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<S.pin.length?'f':''}"></i>`).join('')}</div>
  <div class="keys">${[1,2,3,4,5,6,7,8,9,'⌫',0,'C'].map(k=>`<button data-act="pin" data-v="${k}">${k}</button>`).join('')}</div><div style="margin-top:14px;font-size:12px;color:#999">${S.mode==='local'?'⚠ Modo local: los datos no se comparten entre equipos':''}</div></div>`}
@@ -431,10 +472,10 @@ function newFormHTML(type){
  ${del?`<label><b style="color:#333">Buscar cliente</b></label><div style="position:relative"><input id="cs" placeholder="Por nombre o teléfono" autocomplete="off"><div class="sugg" id="csug" style="display:none;left:0;right:0;top:40px"></div></div><div class="full" style="border-top:1px solid #ddd"></div>`:''}
  <label>Teléfono${del?' *':''}</label><input name="phone" inputmode="tel" placeholder="+56" ${del?'required':''}>
  <label>Nombre${del?' *':''}</label><input name="name" ${del?'required':''} autofocus>
- ${del?`<label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Zona de envío</label><select name="zone" data-zsel="1"><option value="">— Elegir zona —</option>${arr(S.cfg.zones).map(z=>`<option value="${esc(z.id)}">${esc(z.name)} · ${z.fee?money(z.fee):'Gratis'}</option>`).join('')}<option value="__manual">Otro monto (escribir)</option></select>
+ ${del?`<label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Zona de envío</label><select name="zone" data-zsel="1" required><option value="">— Elegir zona —</option>${arr(S.cfg.zones).map(z=>`<option value="${esc(z.id)}">${esc(z.name)} · ${z.fee?money(z.fee):'Gratis'}</option>`).join('')}<option value="__manual">Otro monto (escribir)</option></select>
  <label>Costo de envío</label><input name="fee" inputmode="numeric" placeholder="$0" data-feein="1"><label>Repartidor</label><select name="rider"><option value="">—</option>${arr(S.cfg.riders).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`:''}
  <label>Comentario</label><textarea name="note" rows="2"></textarea>
- <div class="full" style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-act="desel">Cancelar</button><button class="btn dk">Crear pedido</button></div></form>`;
+ <div class="full" style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-act="cancelnew">Cancelar</button><button class="btn dk">Crear pedido</button></div></form>`;
 }
 function selOrder(k){const o=S.orders[k];if(!o)return;if(S.mod==='ventas'){S.vsel=k;renderPanel();return}S.sel={kind:'order',k,mesa:o.type==='mesa'?o.mesa:null};render()}
 
@@ -659,6 +700,7 @@ function cierreHTML(){
 }
 async function doCierre(){
  if(S.mode==='firebase'&&!S.conn)return toast('Sin conexión: no se puede cerrar ahora',4000);
+ if(S.mode==='firebase'&&outbox().length)return toast('Aún hay cambios subiendo: intenta en un momento',4000);
  const all=ordersArr();const cl=all.filter(o=>!open(o));if(!cl.length)return toast('No hay ventas cerradas');
  if(!await confirmBox(`¿Cerrar el día? Se archivarán ${cl.length} venta(s).`,'Cerrar día'))return;
  const st=stats(cl);const ck=DB.key('closings');const ts=cl.map(o=>o.ts);const op=all.filter(open);
@@ -667,7 +709,7 @@ async function doCierre(){
  cl.forEach(o=>{const {k,...r}=o;w['closing_orders/'+ck+'/'+k]=r;w['orders/'+k]=null});
  Object.entries(S.tickets).forEach(([tk,t])=>{if(!keep.has(t.ok))w['tickets/'+tk]=null});
  if(!op.length)w.counter=0;
- try{await withTO(DB.multi(w),12000);if(!op.length)localStorage.gpos_ln=0;toast('Día cerrado y archivado');S.sub='cierres';loadHist()}catch(e){toast('No se confirmó el cierre: '+(e.message||e),5000)}
+ try{await withTO(DB.multi(w,true),12000);if(!op.length)localStorage.gpos_ln=0;toast('Día cerrado y archivado');S.sub='cierres';loadHist()}catch(e){toast('No se confirmó el cierre: '+(e.message||e),5000)}
 }
 async function loadHist(){S.hist='loading';render();try{const v=await DB.get('closings',60);S.hist=Object.entries(v||{}).map(([k,c])=>({...c,k})).sort((a,b)=>b.ts-a.ts)}catch(e){S.hist=[];toast('No se pudo leer: '+(e.code||e.message))}render()}
 function cierresHTML(){
@@ -822,7 +864,9 @@ async function act(a,d,el){
  case'mod':S.mod=d.v;S.sub=subsFor(d.v)[0][0];S.sel=null;S.vsel=null;S.edit=false;render();break;
  case'sub':S.sub=d.v;S.sel=null;S.vsel=null;S.edit=false;if(d.v==='cierres')S.hist=null;render();break;
  case'newo':S.sel={kind:'new',type:d.v};render();setTimeout(()=>{const i=$('#R input[name=name]');i&&i.focus()},30);break;
- case'desel':S.sel=null;render();break;
+ case'reload':location.reload();break;
+  case'desel':S.sel=null;render();break;
+  case'cancelnew':if(S.sel)dropDraft(S.sel.type);S.sel=null;render();break;
  case'selo':selOrder(d.k);break;
  case'zone':S.zone=d.v;S.sel=null;render();break;
  case'tmenu':if(!isAdmin())return toast('Solo un administrador puede configurar mesas');if(!canEdit())break;S.edit=!S.edit;S.sel=null;render();break;
@@ -917,7 +961,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset.form
  if(f.dataset.form==='opentable'){const id=S.sel.mesa;if(mesaOrder(id))return selOrder(mesaOrder(id).k);const k=await createOrder('mesa',{mesa:id,people:Math.max(1,+d.people||1),note:d.note||''});if(k){S.sel={kind:'order',k,mesa:id};render()}}
  if(f.dataset.form==='new'){const t=f.dataset.type;const client={name:d.name.trim(),phone:d.phone.trim()};if(t==='delivery')Object.assign(client,{street:d.street.trim(),number:d.number.trim(),apt:d.apt.trim(),hood:d.hood.trim()});
   const k=await createOrder(t,{client,note:d.note||'',fee:t==='delivery'?Math.max(0,+String(d.fee||0).replace(/\D/g,'')||0):0,rider:d.rider||null,zone:t==='delivery'?zoneName(d.zone):null});
-  saveCustomer(client,t==='delivery'?Math.max(0,+String(d.fee||0).replace(/\D/g,'')||0):null,d.zone&&d.zone!=='__manual'?d.zone:null);if(k){S.sel={kind:'order',k};render();setTimeout(()=>{const i=$('#ps');i&&i.focus()},30)}}
+  saveCustomer(client,t==='delivery'?Math.max(0,+String(d.fee||0).replace(/\D/g,'')||0):null,d.zone&&d.zone!=='__manual'?d.zone:null);if(k){dropDraft(t);S.sel={kind:'order',k};render();setTimeout(()=>{const i=$('#ps');i&&i.focus()},30)}}
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.f!==undefined){S.f[t.dataset.f]=t.value;render()}
@@ -953,4 +997,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ps'){
 document.addEventListener('click',e=>{if(!e.target.closest('.adw')){const s=$('#sugg');if(s)s.style.display='none'}});
 setInterval(()=>{if(S.user&&(S.mod==='cocina'||(S.mod==='rest'&&S.sub==='delivery')))softRender()},30000);
 render();
+if(FB)setTimeout(flush,0);
 </script></body></html>
