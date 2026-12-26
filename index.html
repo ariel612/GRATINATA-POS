@@ -183,7 +183,7 @@ const money=n=>'$'+Math.round(n||0).toLocaleString('es-CL');
 const TZ='America/Santiago';
 const dayStr=ts=>new Date(ts).toLocaleDateString('en-CA',{timeZone:TZ});
 const timeStr=ts=>new Date(ts).toLocaleTimeString('es-CL',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
-const dtStr=ts=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:TZ,day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date(ts)).map(x=>[x.type,x.value]));return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}:${p.second}`};
+const dtStr=ts=>{if(isNaN(new Date(ts).getTime()))return '—';const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:TZ,day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date(ts)).map(x=>[x.type,x.value]));return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}:${p.second}`};
 const arr=v=>!v?[]:Array.isArray(v)?v.filter(x=>x!=null):Object.values(v);
 const clean=v=>v===undefined?null:JSON.parse(JSON.stringify(v));
 const wait=(ms,v)=>new Promise(r=>setTimeout(()=>r(v),ms));
