@@ -68,7 +68,7 @@ test.describe('mostrador: pedido completo', () => {
     await page.click('[data-act="cpok"]');
     await expect(app.toast()).toContainText('Pedido #1 cerrado · Vuelto $29.077');
     await expect(app.panel()).toContainText('Débito + Efectivo');
-    expect(await app.prints()).toBeGreaterThan(0);
+    await expect.poll(() => app.prints()).toBeGreaterThan(0);
 
     // cierre del día cuadra
     await app.goto('ventas', 'cierre');

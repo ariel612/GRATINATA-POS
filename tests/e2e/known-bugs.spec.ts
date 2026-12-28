@@ -5,7 +5,7 @@ import { TEST_PIN, test, expect } from './fixtures';
  * Cuando se corrigen en la app modular, se agregan a FIXED_IN_APP y el proyecto "app" debe pasar.
  */
 // Bugs ya corregidos en la versión modular (proyecto "app"). En "legacy" siguen presentes.
-const FIXED_IN_APP = new Set([1, 2, 3]);
+const FIXED_IN_APP = new Set([1, 2, 3, 5]);
 // KNOWN_BUGS_RAW=1 desactiva test.fail() para ver el error real.
 const stillBroken = (projectName: string, bug: number) =>
   process.env.KNOWN_BUGS_RAW !== '1' && !(projectName === 'app' && FIXED_IN_APP.has(bug));
@@ -60,4 +60,16 @@ test('#3 no se puede crear un usuario con un PIN que ya existe', async ({ app, p
   await app.modal().getByRole('button', { name: 'Crear', exact: true }).click();
   await expect(app.toast()).toContainText('Ese PIN ya lo usa', { timeout: 3000 });
   await expect(page.locator('.L')).not.toContainText('QA Duplicado');
+});
+
+test('#5 abrir y cancelar el cobro no envía la comanda a cocina', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 5), 'QA #5: comanda al abrir cobro');
+  await app.login();
+  await app.newMostradorOrder();
+  await app.addBySearch('margarita');
+  await page.click('[data-act="close"]');
+  await app.modal().locator('[data-x="c"]').first().click();
+  await expect(page.getByRole('button', { name: /Enviar comanda a cocina/ })).toBeVisible();
+  await page.waitForTimeout(600); // la impresión va en cola con setTimeout
+  expect(await app.prints()).toBe(0);
 });

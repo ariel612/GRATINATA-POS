@@ -47,7 +47,6 @@ export function openClose(k: string, part: PartReq | null = null): void {
     toast('El pedido no tiene productos');
     return;
   }
-  if (oItems(o).some((i) => !i.sent && !i.canceled)) sendComanda(k, true);
   P.pays = [];
   P.m = 'Efectivo';
   P.amt = '';
@@ -143,6 +142,8 @@ export function finishClose(): void {
     toast('Falta ' + money(tot - paid));
     return;
   }
+  // la comanda pendiente se envía al confirmar el cobro, no al abrir el modal (QA #5)
+  if (oItems(o).some((i) => !i.sent && !i.canceled)) sendComanda(P.k, true);
   const pr = $('#pprint') ? $('#pprint').checked : true;
   const change = paid - tot;
   const ts = Date.now();
