@@ -16,7 +16,7 @@ import { initFirebase } from './data/firebase';
 import { DEF_MODS } from './config/menu';
 import { S, V7ST, me } from './core/state';
 import { toast } from './core/toast';
-import { $, arr, esc, money } from './core/utils';
+import { $, arr, esc, money, parseCLP } from './core/utils';
 import type { Filters } from './core/state';
 import type { Cfg, Customer, Dict, ModGroup, Order, Role, Ticket } from './core/types';
 import { DB, trySeed, writeErr } from './data/db';
@@ -242,8 +242,11 @@ document.addEventListener('change', (e) => {
     const z = arr(S.cfg.zones)[Number(t.dataset.i)];
     if (!z) return;
     if (t.dataset.zf === 'fee') {
-      const p = Math.round(+t.value.replace(/\D/g, ''));
-      if (!(p >= 0)) return;
+      const p = parseCLP(t.value);
+      if (!(p >= 0)) {
+        toast('Monto inválido: escribe solo números');
+        return;
+      }
       z.fee = p;
     } else {
       if (!t.value.trim()) return;
@@ -269,8 +272,11 @@ document.addEventListener('change', (e) => {
       e = g && arr(g.items)[Number(t.dataset.e)];
     if (!e) return;
     if (t.dataset.mf === 'p') {
-      const p = Math.round(+t.value.replace(/\D/g, ''));
-      if (!(p >= 0)) return;
+      const p = parseCLP(t.value);
+      if (!(p >= 0)) {
+        toast('Monto inválido: escribe solo números');
+        return;
+      }
       e.p = p;
     } else {
       if (!t.value.trim()) return;
@@ -407,7 +413,8 @@ document.addEventListener('input', (e) => {
       }
     }, 600);
   } else if (t.id === 'pamt') {
-    P.amt = t.value.replace(/\D/g, '');
+    // se guarda tal cual: addPay valida (antes se borraba el signo y −500 pasaba como 500)
+    P.amt = t.value;
   }
 });
 document.addEventListener('focusout', (e) => {

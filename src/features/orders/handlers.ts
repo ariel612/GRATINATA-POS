@@ -1,7 +1,7 @@
 import { S, me } from '../../core/state';
 import { toast } from '../../core/toast';
 import type { Dict, OrderType } from '../../core/types';
-import { $, arr, money } from '../../core/utils';
+import { $, arr, money, parseCLP } from '../../core/utils';
 import { DB, writeErr } from '../../data/db';
 import { oItems, open } from '../../domain/orders';
 import type { Handlers } from '../../ui/actions';
@@ -196,7 +196,9 @@ export const handlers: Handlers = {
       w['orders/' + k + '/client'] = { ...c, ...cl };
       if (o.type === 'delivery') {
         const z = arr(S.cfg.zones).find((x) => x.id === zone);
-        w['orders/' + k + '/fee'] = z ? +z.fee || 0 : Math.max(0, +String(fee || 0).replace(/\D/g, '') || 0);
+        const manual = String(fee ?? '').trim() ? parseCLP(fee) : 0;
+        if (!z && Number.isNaN(manual)) return toast('Costo de envío inválido: escribe solo números');
+        w['orders/' + k + '/fee'] = z ? +z.fee || 0 : manual;
         w['orders/' + k + '/zone'] = z ? z.name : 'Otro monto';
       }
     }

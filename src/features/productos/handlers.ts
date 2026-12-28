@@ -1,6 +1,6 @@
 import { S } from '../../core/state';
 import { toast } from '../../core/toast';
-import { arr, esc } from '../../core/utils';
+import { arr, esc, parseCLP } from '../../core/utils';
 import { canEdit } from '../../domain/permissions';
 import type { Handlers } from '../../ui/actions';
 import { ask, confirmBox } from '../../ui/modal';
@@ -19,13 +19,15 @@ export const handlers: Handlers = {
       'Agregar',
     );
     if (!r || !r.n.trim()) return;
+    const fee = String(r.p ?? '').trim() ? parseCLP(r.p) : 0;
+    if (Number.isNaN(fee)) return toast('Costo de envío inválido: escribe solo números');
     if (!canEdit()) return;
     S.cfg.zones = [
       ...arr(S.cfg.zones),
       {
         id: 'z' + Date.now().toString(36),
         name: r.n.trim(),
-        fee: Math.max(0, Math.round(+String(r.p).replace(/\D/g, '') || 0)),
+        fee,
       },
     ];
     saveCfg('zones');
@@ -81,8 +83,10 @@ export const handlers: Handlers = {
       'Agregar',
     );
     if (!r || !r.n.trim()) return;
+    const p = String(r.p ?? '').trim() ? parseCLP(r.p) : 0;
+    if (Number.isNaN(p)) return toast('Precio inválido: escribe solo números');
     const g = S.cfg.mods[+d.i];
-    g.items = [...arr(g.items), { n: r.n.trim(), p: Math.max(0, Math.round(+String(r.p).replace(/\D/g, '') || 0)) }];
+    g.items = [...arr(g.items), { n: r.n.trim(), p }];
     saveCfg('mods');
     render();
   },
@@ -117,7 +121,7 @@ export const handlers: Handlers = {
     );
     if (!r) return;
     const cat = r.c === '__new' ? r.nc.trim() : r.c;
-    const p = Math.round(+String(r.p).replace(/\D/g, ''));
+    const p = parseCLP(r.p);
     if (!r.n.trim() || !cat || !(p >= 0)) return toast('Completa nombre, categoría y precio');
     if (!canEdit()) return;
     S.cfg.menu = [

@@ -57,6 +57,16 @@ export const errMsg = (e: unknown): string => {
   const x = e as { code?: string; message?: string } | null;
   return x?.code || x?.message || String(e);
 };
+/**
+ * Monto en pesos escrito por el usuario: dígitos con puntos o espacios de miles y "$" opcional.
+ * Devuelve NaN si está vacío o trae signo, letras o decimales: antes "-5000" se tomaba como 5000
+ * y un precio vacío como 0 (QA #6 y #7).
+ */
+export const parseCLP = (v: unknown): number => {
+  const s = String(v ?? '').trim();
+  if (!/^\$?\s*\d[\d.\s]*$/.test(s)) return NaN;
+  return Number(s.replace(/[$.\s]/g, ''));
+};
 export const wait = <T>(ms: number, v?: T): Promise<T | undefined> => new Promise((r) => setTimeout(() => r(v), ms));
 export const withTO = <T>(p: Promise<T>, ms: number): Promise<T> =>
   Promise.race([

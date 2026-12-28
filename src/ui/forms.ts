@@ -1,6 +1,7 @@
+import { toast } from '../core/toast';
 import { S } from '../core/state';
 import type { OrderType } from '../core/types';
-import { $ } from '../core/utils';
+import { $, parseCLP } from '../core/utils';
 import { zoneName } from '../domain/customers';
 import { mesaOrder } from '../domain/orders';
 import { saveCustomer } from '../features/clientes/clientes';
@@ -33,18 +34,20 @@ export async function submitForm(f: HTMLFormElement): Promise<void> {
         apt: d.apt.trim(),
         hood: d.hood.trim(),
       });
+    const rawFee = String(d.fee ?? '').trim();
+    const fee = t === 'delivery' && rawFee ? parseCLP(rawFee) : 0;
+    if (Number.isNaN(fee)) {
+      toast('Costo de envío inválido: escribe solo números');
+      return;
+    }
     const k = await createOrder(t, {
       client,
       note: d.note || '',
-      fee: t === 'delivery' ? Math.max(0, +String(d.fee || 0).replace(/\D/g, '') || 0) : 0,
+      fee,
       rider: d.rider || null,
       zone: t === 'delivery' ? zoneName(d.zone) : null,
     });
-    saveCustomer(
-      client,
-      t === 'delivery' ? Math.max(0, +String(d.fee || 0).replace(/\D/g, '') || 0) : null,
-      d.zone && d.zone !== '__manual' ? d.zone : null,
-    );
+    saveCustomer(client, t === 'delivery' ? fee : null, d.zone && d.zone !== '__manual' ? d.zone : null);
     if (k) {
       dropDraft(t);
       S.sel = { kind: 'order', k };

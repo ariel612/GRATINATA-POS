@@ -1,6 +1,6 @@
 import { S, me } from '../../core/state';
 import { toast } from '../../core/toast';
-import { $, arr, esc, money } from '../../core/utils';
+import { $, arr, esc, money, parseCLP } from '../../core/utils';
 import { DB, writeErr } from '../../data/db';
 import { live, mesaLabel, oItems, open, paidSum, partsOf, remaining, total } from '../../domain/orders';
 import { sendComanda } from '../orders/actions';
@@ -107,7 +107,12 @@ export function renderClose(): void {
 }
 export function addPay(): void {
   const rest = Math.max(0, dueT() - P.pays.reduce((a, p) => a + p.a, 0));
-  const a = Math.round(+String(P.amt).replace(/\D/g, '') || rest);
+  const raw = String(P.amt).trim();
+  const a = raw ? parseCLP(raw) : rest;
+  if (Number.isNaN(a)) {
+    toast('Monto inválido: escribe solo números');
+    return;
+  }
   if (!a) return;
   if (P.m !== 'Efectivo' && a > rest) {
     toast('Con ' + P.m + ' no puede superar lo que falta');
@@ -129,7 +134,12 @@ export function finishClose(): void {
   const tot = due() + tip;
   let paid = P.pays.reduce((a, p) => a + p.a, 0);
   if (paid < tot) {
-    const a = Math.round(+String(P.amt).replace(/\D/g, '') || tot - paid);
+    const raw = String(P.amt).trim();
+    const a = raw ? parseCLP(raw) : tot - paid;
+    if (Number.isNaN(a)) {
+      toast('Monto inválido: escribe solo números');
+      return;
+    }
     if (P.m !== 'Efectivo' && a > tot - paid) {
       toast('Monto mayor a lo que falta');
       return;

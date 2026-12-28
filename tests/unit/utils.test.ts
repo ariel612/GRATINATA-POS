@@ -1,5 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { arr, clean, dayStr, dtStr, errMsg, esc, money, sha, timeStr, wait, withTO } from '../../src/core/utils';
+import {
+  arr,
+  clean,
+  parseCLP,
+  dayStr,
+  dtStr,
+  errMsg,
+  esc,
+  money,
+  sha,
+  timeStr,
+  wait,
+  withTO,
+} from '../../src/core/utils';
 
 describe('utils', () => {
   it('esc escapa HTML', () => {
@@ -47,5 +60,18 @@ describe('utils', () => {
   });
   it('sha = sha256 hex (hash del PIN: sha(pin + ":" + userId))', async () => {
     expect(await sha('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  });
+  it('parseCLP: solo montos positivos en pesos (QA #6 y #7)', () => {
+    expect(parseCLP('5000')).toBe(5000);
+    expect(parseCLP('5.000')).toBe(5000);
+    expect(parseCLP(' $ 1.234.567 ')).toBe(1234567);
+    expect(parseCLP('0')).toBe(0);
+    expect(parseCLP(7500)).toBe(7500);
+    expect(parseCLP('-5000')).toBeNaN();
+    expect(parseCLP('')).toBeNaN();
+    expect(parseCLP('   ')).toBeNaN();
+    expect(parseCLP('12abc')).toBeNaN();
+    expect(parseCLP('1,5')).toBeNaN();
+    expect(parseCLP(null)).toBeNaN();
   });
 });

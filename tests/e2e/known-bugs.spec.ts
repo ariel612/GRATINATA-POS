@@ -5,7 +5,7 @@ import { TEST_PIN, test, expect } from './fixtures';
  * Cuando se corrigen en la app modular, se agregan a FIXED_IN_APP y el proyecto "app" debe pasar.
  */
 // Bugs ya corregidos en la versión modular (proyecto "app"). En "legacy" siguen presentes.
-const FIXED_IN_APP = new Set([1, 2, 3, 5]);
+const FIXED_IN_APP = new Set([1, 2, 3, 5, 6, 7]);
 // KNOWN_BUGS_RAW=1 desactiva test.fail() para ver el error real.
 const stillBroken = (projectName: string, bug: number) =>
   process.env.KNOWN_BUGS_RAW !== '1' && !(projectName === 'app' && FIXED_IN_APP.has(bug));
@@ -72,4 +72,44 @@ test('#5 abrir y cancelar el cobro no envía la comanda a cocina', async ({ app,
   await expect(page.getByRole('button', { name: /Enviar comanda a cocina/ })).toBeVisible();
   await page.waitForTimeout(600); // la impresión va en cola con setTimeout
   expect(await app.prints()).toBe(0);
+});
+
+test('#6 no se crea un producto sin precio', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 6), 'QA #6: producto a $0');
+  await app.login();
+  await app.goto('productos', 'lista');
+  await page.click('[data-act="addprod"]');
+  await app.modal().locator('[name="n"]').fill('QA Sin Precio');
+  await app.modal().getByRole('button', { name: 'Crear', exact: true }).click();
+  await expect(app.toast()).toContainText('Completa nombre, categoría y precio', { timeout: 3000 });
+  await page.fill('#pq', 'QA Sin Precio');
+  await expect(page.locator('#ptb')).toContainText('Sin productos');
+});
+
+test('#7 un costo de envío negativo se rechaza', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 7), 'QA #7: −5000 → $5.000');
+  await app.login();
+  await app.goto('rest', 'delivery');
+  await page.click('[data-act="newo"]');
+  const f = (n: string) => app.panel().locator(`[name="${n}"]`);
+  await f('phone').fill('911112222');
+  await f('name').fill('Ana');
+  await f('street').fill('Prat');
+  await f('zone').selectOption('__manual');
+  await f('fee').fill('-5000');
+  await page.getByRole('button', { name: 'Crear pedido' }).click();
+  await expect(app.toast()).toContainText('Costo de envío inválido', { timeout: 3000 });
+  await expect(page.locator('#L')).toContainText(/EN PREPARACIÓN \( 0 \)/i);
+});
+
+test('#7 un monto recibido negativo se rechaza', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 7), 'QA #7: −500 → $500');
+  await app.login();
+  await app.newMostradorOrder();
+  await app.addBySearch('margarita');
+  await page.getByRole('button', { name: 'Cerrar Pedido' }).click();
+  await page.fill('#pamt', '-500');
+  await page.click('[data-act="cpadd"]');
+  await expect(app.toast()).toContainText('Monto inválido', { timeout: 3000 });
+  await expect(app.modal()).not.toContainText('$500');
 });
