@@ -121,6 +121,8 @@ export const handlers: Handlers = {
         },
       ],
       'Cancelar producto',
+      false,
+      'Volver', // "Cancelar" junto a "Cancelar producto" era ambiguo (QA #13)
     );
     if (r) {
       DB.multi({

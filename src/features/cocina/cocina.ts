@@ -47,7 +47,7 @@ export function cocinaHTML(): string {
          .join('')}${i.note ? `<em>» ${esc(i.note)}</em>` : ''}</li>`,
    )
    .join('')}</ul>${t.note ? `<div style="padding:0 12px 8px;color:#e33">NOTA: ${esc(t.note)}</div>` : ''}
- <div class="f"><button class="btn dk sm" data-act="tst" data-k="${t.k}" data-v="${nx[t.status][0]}">${nx[t.status][1]}</button><button class="btn sm" data-act="treprint" data-k="${t.k}">🖨</button></div></div>`,
+ <div class="f"><button class="btn dk sm" data-act="tst" data-k="${t.k}" data-v="${nx[t.status][0]}">${nx[t.status][1]}</button><button class="btn sm" data-act="treprint" data-k="${t.k}" aria-label="Reimprimir comanda">🖨</button></div></div>`,
       )
       .join('') || '<div style="color:#888">Sin comandas pendientes</div>'
   }</div></div>`;

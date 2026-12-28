@@ -63,7 +63,7 @@ export function historialHTML(): string {
 export function ventaPanel(): string {
   const o = S.vsel && S.orders[S.vsel];
   if (!o) return '<div class="empty">‹ Selecciona un item del listado</div>';
-  return `<div class="ph ${o.void ? 'red' : 'blue'}"><button class="ib back" data-act="vdesel">‹</button><h2>${esc(whereOf(o))} · #${esc(o.num)}</h2><button class="ib" title="Reimprimir ticket" data-act="vprint">🧾</button></div>
+  return `<div class="ph ${o.void ? 'red' : 'blue'}"><button class="ib back" data-act="vdesel" aria-label="Volver">‹</button><h2>${esc(whereOf(o))} · #${esc(o.num)}</h2><button class="ib" title="Reimprimir ticket" data-act="vprint" aria-label="Reimprimir ticket">🧾</button></div>
  <div class="kv"><span>Hora Inicio</span><b>${dtStr(o.ts)}</b>${o.closedTs ? `<span>Hora cierre</span><b>${dtStr(o.closedTs)}</b>` : ''}${o.tip ? `<span>Propina</span><b>${money(o.tip)}</b>` : ''}<span>Estado</span><b>${stPill(o)}</b><span>Usuario</span><b>${esc(o.user)}</b>${o.people ? `<span>Personas</span><b>${o.people}</b>` : ''}${o.client && o.client.name ? `<span>Cliente</span><b>${esc(o.client.name)}</b>` : ''}${
    o.pays
      ? `<span>Pago</span><b>${arr(o.pays)

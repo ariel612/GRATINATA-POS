@@ -15,7 +15,7 @@ export function zonesHTML() {
     arr(S.cfg.zones)
       .map(
         (z, i) =>
-          `<tr class="b-gray" style="cursor:default"><td><input data-zf="name" data-i="${i}" value="${esc(z.name)}" style="width:100%"></td><td><input data-zf="fee" data-i="${i}" value="${z.fee}" inputmode="numeric" style="width:100px"> <small style="color:#888">${z.fee ? '' : 'Gratis'}</small></td><td><button class="btn sm" data-act="delzone" data-i="${i}">✕</button></td></tr>`,
+          `<tr class="b-gray" style="cursor:default"><td><input data-zf="name" data-i="${i}" value="${esc(z.name)}" style="width:100%"></td><td><input data-zf="fee" data-i="${i}" value="${z.fee}" inputmode="numeric" style="width:100px"> <small style="color:#888">${z.fee ? '' : 'Gratis'}</small></td><td><button class="btn sm" data-act="delzone" data-i="${i}" aria-label="Eliminar zona">✕</button></td></tr>`,
       )
       .join('') || '<tr><td class="no" colspan="3">Sin zonas</td></tr>'
   }</tbody></table>
@@ -35,7 +35,7 @@ export function modsHTML() {
  <table class="t"><thead><tr><th>Extra</th><th>Precio</th><th></th></tr></thead><tbody>${arr(g.items)
    .map(
      (e, ei) =>
-       `<tr class="b-gray" style="cursor:default"><td><input data-mf="n" data-g="${gi}" data-e="${ei}" value="${esc(e.n)}" style="width:100%"></td><td><input data-mf="p" data-g="${gi}" data-e="${ei}" value="${e.p}" inputmode="numeric" style="width:90px"></td><td><button class="btn sm" data-act="delmi" data-i="${gi}" data-e="${ei}">✕</button></td></tr>`,
+       `<tr class="b-gray" style="cursor:default"><td><input data-mf="n" data-g="${gi}" data-e="${ei}" value="${esc(e.n)}" style="width:100%"></td><td><input data-mf="p" data-g="${gi}" data-e="${ei}" value="${e.p}" inputmode="numeric" style="width:90px"></td><td><button class="btn sm" data-act="delmi" data-i="${gi}" data-e="${ei}" aria-label="Eliminar adicional">✕</button></td></tr>`,
    )
    .join('')}</tbody></table>`,
     )
@@ -57,7 +57,7 @@ export const prodRows = (l: MenuItem[]): string =>
   l
     .map(
       (m) =>
-        `<tr class="b-gray" style="cursor:default"><td><input data-pf="name" data-id="${m.id}" value="${esc(m.name)}" style="width:100%;min-width:140px"></td><td class="hm"><input data-pf="cat" data-id="${m.id}" value="${esc(m.cat)}" style="width:130px"></td><td><input data-pf="price" data-id="${m.id}" inputmode="numeric" value="${m.price}" style="width:90px"></td><td><input type="checkbox" data-pf="fav" data-id="${m.id}" ${m.fav ? 'checked' : ''}></td><td><input type="checkbox" data-pf="out" data-id="${m.id}" ${m.out ? 'checked' : ''}></td><td><button class="btn sm" data-act="delprod" data-id="${m.id}">✕</button></td></tr>`,
+        `<tr class="b-gray" style="cursor:default"><td><input data-pf="name" data-id="${m.id}" value="${esc(m.name)}" style="width:100%;min-width:140px"></td><td class="hm"><input data-pf="cat" data-id="${m.id}" value="${esc(m.cat)}" style="width:130px"></td><td><input data-pf="price" data-id="${m.id}" inputmode="numeric" value="${m.price}" style="width:90px"></td><td><input type="checkbox" data-pf="fav" data-id="${m.id}" ${m.fav ? 'checked' : ''}></td><td><input type="checkbox" data-pf="out" data-id="${m.id}" ${m.out ? 'checked' : ''}></td><td><button class="btn sm" data-act="delprod" data-id="${m.id}" aria-label="Eliminar producto">✕</button></td></tr>`,
     )
     .join('') || '<tr><td class="no" colspan="6">Sin productos</td></tr>';
 export function saveMenu(): void {

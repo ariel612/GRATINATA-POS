@@ -53,3 +53,24 @@
     width: 130px;
   }
 }
+/* QA #12: en teléfonos angostos la barra superior cortaba el último ícono */
+@media (max-width: 420px) {
+  .top .lg {
+    width: 50px;
+  }
+  .ic button {
+    width: 40px;
+  }
+  .ic svg {
+    width: 23px;
+    height: 23px;
+  }
+  .rt {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .rt .sq {
+    min-width: 34px;
+    padding: 0 6px;
+  }
+}

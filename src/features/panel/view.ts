@@ -24,7 +24,7 @@ export function panelHTML() {
   if (s.kind === 'new') return newFormHTML(s.type);
   if (s.kind === 'opentable') {
     const t = S.cfg.tables.find((x) => x.id === s.mesa);
-    return `<div class="ph gold"><button class="ib back" data-act="desel">‹</button><h2>Mesa ${esc(t ? t.label : '')}</h2></div>
+    return `<div class="ph gold"><button class="ib back" data-act="desel" aria-label="Volver">‹</button><h2>Mesa ${esc(t ? t.label : '')}</h2></div>
   <form class="frm" data-form="opentable"><label>Personas</label><input name="people" type="number" min="1" value="2" inputmode="numeric" autofocus><label>Comentario</label><input name="note"><div class="full" style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-act="desel">Cancelar</button><button class="btn dk">Abrir mesa</button></div></form>`;
   }
   const o = S.orders[s.k];
@@ -62,25 +62,28 @@ export function panelHTML() {
         ? `<div class="it cx"><span class="q">${i.qty}</span><span class="n">${esc(i.name)}<small>- CANCELADO: ${esc(i.reason || '')}</small></span><span class="p">${money(lineAmt(i))}</span><span style="width:22px"></span></div>`
         : i.paid
           ? `<div class="it" style="border-left-color:#2fbf71;background:#f3fbf6;cursor:default"><span class="q">${i.qty}</span><span class="n">${esc(i.name)}${extTxt(i)}<small style="color:#2c9c5a">✓ Pagado (cuenta dividida)</small></span><span class="p">${money(lineAmt(i))}</span><span style="width:22px"></span></div>`
-          : `<div class="it ${i.sent ? '' : 'unsent'}" data-act="item" data-ik="${i.ik}"><span class="q">${i.qty}</span><span class="n">${esc(i.name)}${extTxt(i)}${i.note ? `<small>» ${esc(i.note)}</small>` : ''}${i.sent ? '' : `<small>Sin enviar a cocina${extGroups(i.pid).length ? ' · <a data-act="ext" data-ik="' + i.ik + '" style="color:var(--gd);font-weight:700;text-decoration:underline">＋ Extras</a>' : ''}</small>`}</span><span class="p">${money(lineAmt(i))}</span>${isOpen ? `<button class="x" data-act="cxi" data-ik="${i.ik}">✕</button>` : ''}</div>`,
+          : `<div class="it ${i.sent ? '' : 'unsent'}" data-act="item" data-ik="${i.ik}"><span class="q">${i.qty}</span><span class="n">${esc(i.name)}${extTxt(i)}${i.note ? `<small>» ${esc(i.note)}</small>` : ''}${i.sent ? '' : `<small>Sin enviar a cocina${extGroups(i.pid).length ? ' · <a data-act="ext" data-ik="' + i.ik + '" style="color:var(--gd);font-weight:700;text-decoration:underline">＋ Extras</a>' : ''}</small>`}</span><span class="p">${money(lineAmt(i))}</span>${isOpen ? `<button class="x" data-act="cxi" data-ik="${i.ik}" aria-label="Quitar producto">✕</button>` : ''}</div>`,
     )
     .join('');
   const ps = partsOf(o);
   const hb = [];
   if (isOpen) {
     hb.push(
-      `<button class="ib" title="${o.status === 'pagando' ? 'Volver a En curso' : 'Pedir cuenta (Pagando)'}" data-act="pagando">☑</button>`,
+      `<button class="ib" title="${o.status === 'pagando' ? 'Volver a En curso' : 'Pedir cuenta (Pagando)'}" aria-label="${o.status === 'pagando' ? 'Volver a En curso' : 'Pedir cuenta (Pagando)'}" data-act="pagando">☑</button>`,
     );
   }
-  hb.push(`<button class="ib" title="Imprimir ${isOpen ? 'precuenta' : 'ticket'}" data-act="precuenta">🧾</button>`);
-  if (isOpen) hb.push(`<button class="ib" title="Editar datos" data-act="editinfo">✎</button>`);
+  hb.push(
+    `<button class="ib" title="Imprimir ${isOpen ? 'precuenta' : 'ticket'}" data-act="precuenta" aria-label="Imprimir ${isOpen ? 'precuenta' : 'ticket'}">🧾</button>`,
+  );
+  if (isOpen)
+    hb.push(`<button class="ib" title="Editar datos" data-act="editinfo" aria-label="Editar datos">✎</button>`);
   const d = disc(o);
   const dup = o.type === 'mesa' && isOpen ? mesaOrders(o.mesa as string) : [];
   const dupHTML =
     dup.length > 1
       ? `<div class="banner"><b>⚠ Esta mesa tiene ${dup.length} cuentas abiertas.</b> ${dup.map((x, i) => `<button class="btn sm ${x.k === s.k ? 'dk' : ''}" data-act="selo" data-k="${x.k}">Cuenta ${i + 1} · ${money(total(x))}</button>`).join(' ')}</div>`
       : '';
-  return `<div class="ph blue"><button class="ib back" data-act="desel">‹</button><h2>${title}</h2>${hb.join('')}</div>${dupHTML}${info}
+  return `<div class="ph blue"><button class="ib back" data-act="desel" aria-label="Volver">‹</button><h2>${title}</h2>${hb.join('')}</div>${dupHTML}${info}
  ${
    isOpen
      ? `<div class="adh"><span>Adicionar</span></div><div class="adw"><button class="plus" data-act="catalog">+</button><input id="ps" placeholder="Buscar producto..." autocomplete="off"><div class="sugg" id="sugg" style="display:none"></div></div>
@@ -120,13 +123,13 @@ export function panelHTML() {
 }
 export function newFormHTML(type: string): string {
   const del = type === 'delivery';
-  return `<div class="ph gold"><button class="ib back" data-act="desel">‹</button><h2>Nuevo pedido</h2></div><form class="frm" data-form="new" data-type="${type}">
+  return `<div class="ph gold"><button class="ib back" data-act="desel" aria-label="Volver">‹</button><h2>Nuevo pedido</h2></div><form class="frm" data-form="new" data-type="${type}">
  ${del ? `<label><b style="color:#333">Buscar cliente</b></label><div style="position:relative"><input id="cs" placeholder="Por nombre o teléfono" autocomplete="off"><div class="sugg" id="csug" style="display:none;left:0;right:0;top:40px"></div></div><div class="full" style="border-top:1px solid #ddd"></div>` : ''}
  <label>Teléfono${del ? ' *' : ''}</label><input name="phone" inputmode="tel" placeholder="+56" ${del ? 'required' : ''}>
  <label>Nombre${del ? ' *' : ''}</label><input name="name" ${del ? 'required' : ''} autofocus>
  ${
    del
-     ? `<label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Zona de envío</label><select name="zone" data-zsel="1" required><option value="">— Elegir zona —</option>${arr(
+     ? `<label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Zona de envío *</label><select name="zone" data-zsel="1" required data-msg="Elige la zona de envío"><option value="">— Elegir zona —</option>${arr(
          S.cfg.zones,
        )
          .map((z) => `<option value="${esc(z.id)}">${esc(z.name)} · ${z.fee ? money(z.fee) : 'Gratis'}</option>`)

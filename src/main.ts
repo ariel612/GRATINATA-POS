@@ -208,6 +208,19 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
   act(b.dataset.act || '', b.dataset as ActData, b);
 });
+// Mensajes de validación en español para campos con data-msg (QA #10: el navegador lo mostraba en inglés)
+document.addEventListener(
+  'invalid',
+  (e) => {
+    const t = e.target as El;
+    if (t.dataset?.msg && t.validity.valueMissing) t.setCustomValidity(t.dataset.msg);
+  },
+  true,
+);
+document.addEventListener('change', (e) => {
+  const t = e.target as El;
+  if (t.dataset?.msg) t.setCustomValidity('');
+});
 document.addEventListener('submit', async (e) => {
   const f = e.target as HTMLFormElement;
   if (!f.dataset.form) return;

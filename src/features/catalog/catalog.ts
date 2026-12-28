@@ -20,7 +20,7 @@ export function renderCatalog(): void {
    .filter((m) => m.cat === C.cat)
    .map(
      (m) =>
-       `<div class="${m.out ? 'out' : ''}" data-act="cpick" data-id="${m.id}"><span class="rb ${C.pick[m.id] ? 'on' : ''}">${C.pick[m.id] || ''}</span><span>${esc(m.name)}${m.out ? ' (agotado)' : ''}</span><b>${money(m.price)}</b>${C.pick[m.id] ? `<button class="btn sm" data-act="cunpick" data-id="${m.id}">−</button>` : ''}</div>`,
+       `<div class="${m.out ? 'out' : ''}" data-act="cpick" data-id="${m.id}"><span class="rb ${C.pick[m.id] ? 'on' : ''}">${C.pick[m.id] || ''}</span><span>${esc(m.name)}${m.out ? ' (agotado)' : ''}</span><b>${money(m.price)}</b>${C.pick[m.id] ? `<button class="btn sm" data-act="cunpick" data-id="${m.id}" aria-label="Quitar uno">−</button>` : ''}</div>`,
    )
    .join('')}</div></div>`,
     `<button class="btn" data-x="c">Cancelar</button><button class="btn dk" data-act="ccont" ${n ? '' : 'disabled'}>Continuar${n ? ' (' + n + ')' : ''}</button>`,

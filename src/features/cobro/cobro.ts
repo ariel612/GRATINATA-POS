@@ -84,7 +84,7 @@ export function renderClose(): void {
      '',
    )}${P.tipMode === 'otro' ? `<input id="tipv" inputmode="numeric" value="${esc(P.tip || '')}" placeholder="$" style="width:90px">` : ''}<b style="min-width:70px;text-align:right">${money(tip)}</b></div>
  <div style="display:flex;justify-content:space-between;font-size:20px;font-weight:700;border-top:1px solid #ddd;padding-top:8px"><span>Total a pagar</span><span>${money(tot)}</span></div>
- ${P.pays.length ? `<div class="pays">${P.pays.map((p, i) => `<div><span>${esc(p.m)}</span><span>${money(p.a)} <button class="btn sm" data-act="cpdel" data-i="${i}">✕</button></span></div>`).join('')}</div>` : ''}
+ ${P.pays.length ? `<div class="pays">${P.pays.map((p, i) => `<div><span>${esc(p.m)}</span><span>${money(p.a)} <button class="btn sm" data-act="cpdel" data-i="${i}" aria-label="Quitar pago">✕</button></span></div>`).join('')}</div>` : ''}
  ${
    rest > 0
      ? `<div class="pm">${['Efectivo', 'Débito', 'Crédito', 'Transferencia'].map((m) => `<button class="${P.m === m ? 'on' : ''}" data-act="cpm" data-v="${m}">${m}</button>`).join('')}</div>

@@ -186,7 +186,7 @@ export function fudoPanel(): string {
   const x = H.sel != null && H.year ? (H.cache[H.year] || []).find((x) => x.r[0] === H.sel) : undefined;
   if (!x) return '<div class="empty">‹ Selecciona una venta</div>';
   const r = x.r;
-  return `<div class="ph ${r[15] ? 'red' : 'blue'}"><button class="ib back" data-act="hdesel">‹</button><h2>ID #${r[0]} · ${HT[r[1]] || r[1]}</h2></div>
+  return `<div class="ph ${r[15] ? 'red' : 'blue'}"><button class="ib back" data-act="hdesel" aria-label="Volver">‹</button><h2>ID #${r[0]} · ${HT[r[1]] || r[1]}</h2></div>
  <div class="kv"><span>Fecha</span><b>${r[11].replace(/-/g, '/')}</b><span>Hora inicio</span><b>${esc(r[12])}</b><span>Hora cierre</span><b>${esc(r[13]) || '—'}</b>${r[1] === 'L' ? `<span>Mesa</span><b>${r[2]}</b><span>Personas</span><b>${r[3]}</b>` : ''}${r[4] ? `<span>Cliente</span><b>${esc(r[4])}</b>` : ''}<span>Pago</span><b>${esc(r[6]) || '—'}</b>${r[15] ? '<span>Estado</span><b>Anulada</b>' : ''}</div>
  <div class="items">${r[16].map(([q, n, a]) => `<div class="it" style="cursor:default"><span class="q">${q}</span><span class="n">${esc(n)}</span><span class="p">${money(a)}</span></div>`).join('')}</div>
  ${r[8] ? `<div class="subt"><span>Descuento</span><span>-${money(r[8])}</span></div>` : ''}${r[10] ? `<div class="subt"><span>Envío</span><span>${money(r[10])}</span></div>` : ''}

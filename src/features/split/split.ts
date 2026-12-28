@@ -51,7 +51,7 @@ export function renderSplit(): void {
             .map((i) => {
               const q = SP.sel[i.ik] || 0;
               return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><span style="flex:1"><b>${esc(i.name)}</b><br><small style="color:#888">${i.qty} × ${money(unitP(i))}${arr(i.ext).length ? ' (con extras)' : ''}</small></span>
-  <button class="btn sm" data-act="spq" data-ik="${i.ik}" data-v="-1">−</button><b style="width:28px;text-align:center">${q}</b><button class="btn sm" data-act="spq" data-ik="${i.ik}" data-v="1">+</button><button class="btn sm" data-act="spall" data-ik="${i.ik}">Todo</button></div>`;
+  <button class="btn sm" data-act="spq" data-ik="${i.ik}" data-v="-1" aria-label="Uno menos">−</button><b style="width:28px;text-align:center">${q}</b><button class="btn sm" data-act="spq" data-ik="${i.ik}" data-v="1">+</button><button class="btn sm" data-act="spall" data-ik="${i.ik}">Todo</button></div>`;
             })
             .join('') || '<div style="color:#999">No quedan productos sin pagar</div>'
         }

@@ -5,7 +5,7 @@ import { TEST_PIN, test, expect } from './fixtures';
  * Cuando se corrigen en la app modular, se agregan a FIXED_IN_APP y el proyecto "app" debe pasar.
  */
 // Bugs ya corregidos en la versión modular (proyecto "app"). En "legacy" siguen presentes.
-const FIXED_IN_APP = new Set([1, 2, 3, 5, 6, 7, 8, 9]);
+const FIXED_IN_APP = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 12]);
 // KNOWN_BUGS_RAW=1 desactiva test.fail() para ver el error real.
 const stillBroken = (projectName: string, bug: number) =>
   process.env.KNOWN_BUGS_RAW !== '1' && !(projectName === 'app' && FIXED_IN_APP.has(bug));
@@ -131,4 +131,40 @@ test('#9 el PIN se puede escribir con el teclado', async ({ app, page }, info) =
   await page.keyboard.press('Backspace');
   await page.keyboard.type(TEST_PIN.slice(2));
   await expect(page.locator('.top')).toContainText('Ariel', { timeout: 3000 });
+});
+
+test('#10-#13 accesibilidad y textos', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 10), 'QA #10-#13');
+  await app.login();
+  await app.goto('rest', 'delivery');
+  await page.click('[data-act="newo"]');
+  // #10 zona marcada como obligatoria, con mensaje en español
+  await expect(app.panel()).toContainText('Zona de envío *');
+  await app.panel().locator('[name="phone"]').fill('911112222');
+  await app.panel().locator('[name="name"]').fill('Ana');
+  await app.panel().locator('[name="street"]').fill('Prat');
+  await page.getByRole('button', { name: 'Crear pedido' }).click();
+  expect(
+    await app
+      .panel()
+      .locator('[name="zone"]')
+      .evaluate((s) => (s as HTMLSelectElement).validationMessage),
+  ).toBe('Elige la zona de envío');
+  // #11 botones de solo ícono con nombre accesible
+  await expect(page.locator('[data-act="desel"]').first()).toHaveAttribute('aria-label', 'Volver');
+  await expect(page.getByRole('button', { name: 'Restaurante', exact: true })).toBeAttached();
+  // #13 el modal de cancelar producto ofrece "Volver"
+  await app.newMostradorOrder();
+  await app.addBySearch('margarita');
+  await page.getByRole('button', { name: /Enviar comanda a cocina/ }).click();
+  await page.locator('[data-act="cxi"]').first().click();
+  await expect(app.modal().getByRole('button', { name: 'Volver' })).toBeVisible();
+});
+
+test('#12 la barra superior cabe en un teléfono de 390 px', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 12), 'QA #12');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.login();
+  const fits = await page.locator('.ic').evaluate((el) => el.scrollWidth <= el.clientWidth);
+  expect(fits).toBe(true);
 });
