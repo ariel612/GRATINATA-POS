@@ -425,6 +425,15 @@ document.addEventListener('focusout', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  // PIN con teclado físico en la pantalla de ingreso (QA #9)
+  if (!S.user && !(e.target as Element).closest?.('input,textarea,select')) {
+    const v = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? '⌫' : e.key === 'Escape' ? 'C' : null;
+    if (v) {
+      e.preventDefault();
+      act('pin', { v });
+      return;
+    }
+  }
   if (e.key === 'Enter' && (e.target as El).id === 'ps') {
     const f = $('#sugg [data-act=sug]');
     if (f) {

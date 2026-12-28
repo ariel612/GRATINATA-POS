@@ -5,7 +5,7 @@ import { TEST_PIN, test, expect } from './fixtures';
  * Cuando se corrigen en la app modular, se agregan a FIXED_IN_APP y el proyecto "app" debe pasar.
  */
 // Bugs ya corregidos en la versión modular (proyecto "app"). En "legacy" siguen presentes.
-const FIXED_IN_APP = new Set([1, 2, 3, 5, 6, 7, 8]);
+const FIXED_IN_APP = new Set([1, 2, 3, 5, 6, 7, 8, 9]);
 // KNOWN_BUGS_RAW=1 desactiva test.fail() para ver el error real.
 const stillBroken = (projectName: string, bug: number) =>
   process.env.KNOWN_BUGS_RAW !== '1' && !(projectName === 'app' && FIXED_IN_APP.has(bug));
@@ -122,4 +122,13 @@ test('#8 la búsqueda ignora acentos y busca por categoría', async ({ app, page
   await expect(page.locator('#sugg [data-act="sug"]').first()).toBeVisible({ timeout: 2000 });
   await page.fill('#ps', 'café');
   await expect(page.locator('#sugg')).toContainText(/cafe/i);
+});
+
+test('#9 el PIN se puede escribir con el teclado', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 9), 'QA #9: PIN con teclado');
+  await app.open();
+  await page.keyboard.type(TEST_PIN.slice(0, 2) + '0');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type(TEST_PIN.slice(2));
+  await expect(page.locator('.top')).toContainText('Ariel', { timeout: 3000 });
 });
