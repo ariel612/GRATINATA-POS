@@ -40,7 +40,9 @@ export function cocinaHTML(): string {
  <ul>${arr(t.items)
    .map(
      (i) =>
-       `<li><b>${i.qty}</b> × ${esc(i.name)}${arr(i.ext)
+       `<li${i.canceled ? ' class="cx" style="color:#999"' : ''}><b>${i.qty}</b> × ${i.canceled ? `<s>${esc(i.name)}</s> <em style="color:#e33;font-style:normal;font-weight:700">CANCELADO</em>` : esc(i.name)}${arr(
+         i.ext,
+       )
          .map((e) => `<em style="color:#a88a34">+ ${esc(e)}</em>`)
          .join('')}${i.note ? `<em>» ${esc(i.note)}</em>` : ''}</li>`,
    )

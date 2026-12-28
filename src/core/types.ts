@@ -161,10 +161,14 @@ export interface Order {
 export type OrderK = Order & { k: string };
 
 export interface TicketItem {
+  /** clave del ítem en la orden (comandas creadas antes de esta versión no la tienen) */
+  ik?: string;
   qty: number;
   name: string;
   note: string;
   ext: string[];
+  /** el ítem se canceló después de enviarse: cocina lo ve tachado */
+  canceled?: boolean;
 }
 export interface Ticket {
   /** clave de la orden */

@@ -3,7 +3,7 @@ import { me } from '../core/state';
 import { $, arr, dtStr, esc, money } from '../core/utils';
 import { addr } from '../domain/customers';
 import { disc, lineAmt, live, remaining, sub, total, whereOf } from '../domain/orders';
-import type { Client, Order, Part, Ticket } from '../core/types';
+import type { Client, Item, Order, Part, Ticket } from '../core/types';
 
 /* Tickets térmicos 80 mm: el HTML se pinta en #ticket y se imprime con window.print(). */
 
@@ -40,6 +40,15 @@ export function kitchenHTML(t: Ticket): string {
   );
 }
 /** Precuenta (pre=true) o control de recepción con pagos. */
+/** Aviso para cocina: un producto ya enviado se canceló (QA #2). */
+export function cancelHTML(o: Order, i: Item, reason: string): string {
+  return (
+    TH('*** ANULAR ***') +
+    `<div class="r big"><span>#${esc(o.num)}</span><span>${esc(whereOf(o).toUpperCase())}</span></div><div>${dtStr(Date.now())} · ${esc(me().name)}</div><hr>` +
+    `<div class="big">❌ ${i.qty} x ${esc(i.name)}</div>${reason ? `<div class="nt">» ${esc(reason)}</div>` : ''}` +
+    '<hr><div class="c">&nbsp;</div>'
+  );
+}
 export function receiptHTML(o: Order, pre = false): string {
   const c: Client = o.client || {};
   const its = live(o);

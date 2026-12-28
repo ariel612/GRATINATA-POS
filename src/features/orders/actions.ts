@@ -91,7 +91,7 @@ export function sendComanda(k: string, print = true): boolean {
     status: 'nuevo',
     by: me().name,
     note: o.note || '',
-    items: us.map((i) => ({ qty: i.qty, name: i.name, note: i.note || '', ext: arr(i.ext).map((e) => e.n) })),
+    items: us.map((i) => ({ ik: i.ik, qty: i.qty, name: i.name, note: i.note || '', ext: arr(i.ext).map((e) => e.n) })),
   };
   const w: Writes = { ['tickets/' + tk]: t };
   us.forEach((i) => {

@@ -8,7 +8,8 @@ import type { Handlers } from '../../ui/actions';
 import { dropDraft } from '../../ui/drafts';
 import type { AskField } from '../../ui/modal';
 import { ask, confirmBox } from '../../ui/modal';
-import { printTicket, receiptHTML } from '../../ui/print';
+import { cancelHTML, printTicket, receiptHTML } from '../../ui/print';
+import { cancelInTickets } from '../../domain/tickets';
 import { render, renderList, renderPanel } from '../../ui/render';
 import { selOrder } from '../panel/view';
 import { addItems, blockedBelowPaid, sendComanda } from './actions';
@@ -126,7 +127,10 @@ export const handlers: Handlers = {
         ['orders/' + k + '/items/' + d.ik + '/canceled']: true,
         ['orders/' + k + '/items/' + d.ik + '/reason']: r.r,
         ['orders/' + k + '/items/' + d.ik + '/cby']: me().name,
+        ...cancelInTickets(S.tickets, d.ik),
       }).catch(writeErr);
+      // aviso impreso para cocina
+      printTicket(cancelHTML(o, i, r.r));
     }
   },
   send: ({ k }) => {
