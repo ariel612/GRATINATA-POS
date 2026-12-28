@@ -1,0 +1,65 @@
+import { S } from '../core/state';
+import { arr, dayStr } from '../core/utils';
+import { live, open, ordersArr, total } from './orders';
+
+export const TL = { mostrador: 'Mostrador', mesa: 'Mesa', delivery: 'Delivery' };
+export function filtered() {
+  const F = S.f;
+  return ordersArr()
+    .filter((o) => {
+      const d = dayStr(o.ts);
+      return (
+        d >= F.from &&
+        d <= F.to &&
+        (!F.type || o.type === F.type) &&
+        (!F.user || o.user === F.user) &&
+        (!F.pay || arr(o.pays).some((p) => p.m === F.pay)) &&
+        (!F.st || (F.st === 'cerrada' ? o.status === 'cerrada' && !o.void : F.st === 'anulada' ? o.void : open(o)))
+      );
+    })
+    .sort((a, b) => b.ts - a.ts);
+}
+export function stats(list) {
+  const v = list.filter((o) => o.status === 'cerrada' && !o.void);
+  const byType = {},
+    byPay = {},
+    rank = {};
+  let people = 0,
+    mesaT = 0,
+    tips = 0;
+  v.forEach((o) => {
+    const t = total(o);
+    byType[o.type] = (byType[o.type] || 0) + t;
+    arr(o.pays).forEach((p) => {
+      byPay[p.m] = (byPay[p.m] || 0) + p.a;
+    });
+    if (o.change) byPay['Efectivo'] = (byPay['Efectivo'] || 0) - o.change;
+    tips += +o.tip || 0;
+    if (o.type === 'mesa') {
+      people += +o.people || 0;
+      mesaT += t;
+    }
+    live(o).forEach((i) => {
+      const r = (rank[i.name] ??= { name: i.name, pid: i.pid, qty: 0, amt: 0 });
+      r.qty += i.qty;
+      r.amt += (+i.price || 0) * i.qty;
+      arr(i.ext).forEach((e) => {
+        const x = (rank['+ ' + e.n] ??= { name: '+ ' + e.n, qty: 0, amt: 0 });
+        x.qty += i.qty;
+        x.amt += (+e.p || 0) * i.qty;
+      });
+    });
+  });
+  return {
+    total: v.reduce((a, o) => a + total(o), 0),
+    n: v.length,
+    people,
+    mesaT,
+    tips,
+    open: list.filter(open).length,
+    voids: list.filter((o) => o.void).length,
+    byType,
+    byPay,
+    rank: Object.values(rank).sort((a, b) => b.qty - a.qty),
+  };
+}

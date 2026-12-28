@@ -1,0 +1,100 @@
+import { DEF_TABLES, DEF_USERS, DEF_ZONES } from '../config/defaults';
+import { DEF_MODS, MENU } from '../config/menu';
+import { dayStr } from './utils';
+import type { Cfg, Dict, Order, OrderStatus, OrderType, SessionUser, Ticket } from './types';
+
+export type Selection =
+  | { kind: 'order'; k: string; mesa?: string | null; type?: undefined }
+  | { kind: 'opentable'; mesa: string; k?: undefined; type?: undefined }
+  | { kind: 'new'; type: OrderType; k?: undefined; mesa?: undefined };
+
+export interface Closing {
+  k: string;
+  ts: number;
+  user: string;
+  from: number;
+  to: number;
+  total: number;
+  tips: number;
+  n: number;
+  people: number;
+  mesaT: number;
+  voids: number;
+  byType: Dict<number>;
+  byPay: Dict<number>;
+  top: [string, number, number][];
+}
+
+export interface Filters {
+  from: string;
+  to: string;
+  type: string;
+  user: string;
+  pay: string;
+  st: string;
+  cat: string;
+}
+
+export interface AppState {
+  customers: Dict<Record<string, unknown>>;
+  cfg: Cfg;
+  loaded: boolean;
+  orders: Dict<Order>;
+  tickets: Dict<Ticket>;
+  user: SessionUser | null;
+  mod: string;
+  sub: string;
+  sel: Selection | null;
+  pin: string;
+  zone: string;
+  edit: boolean;
+  q: string;
+  tq: string;
+  pq?: string;
+  f: Filters;
+  pcat: string;
+  hist: Closing[] | 'loading' | null;
+  histSel: string | null;
+  vsel: string | null;
+  conn: boolean;
+  offline?: boolean;
+  netErr: string;
+  authErr: string;
+  mode: 'local' | 'firebase';
+}
+
+/** Estado global de la app (antes: `const S` del script único). */
+export const S: AppState = {
+  customers: {},
+  cfg: { menu: MENU, users: DEF_USERS, tables: DEF_TABLES(), mods: DEF_MODS, riders: [], zones: DEF_ZONES },
+  loaded: false,
+  orders: {},
+  tickets: {},
+  user: null,
+  mod: 'rest',
+  sub: 'mostrador',
+  sel: null,
+  pin: '',
+  zone: 'Servir',
+  edit: false,
+  q: '',
+  tq: '',
+  f: { from: dayStr(Date.now()), to: dayStr(Date.now()), type: '', user: '', pay: '', st: '', cat: '' },
+  pcat: '',
+  hist: null,
+  histSel: null,
+  vsel: null,
+  conn: true,
+  netErr: '',
+  authErr: '',
+  mode: 'local',
+};
+
+/** Estados válidos en el esquema v7; órdenes con otro estado se ignoran. */
+export const V7ST: OrderStatus[] = ['en_curso', 'pagando', 'cerrada'];
+
+/** Usuario en sesión. Solo llamar en código que corre con sesión iniciada. */
+export const me = (): SessionUser => {
+  if (!S.user) throw new Error('sin sesión');
+  return S.user;
+};

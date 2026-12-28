@@ -1,0 +1,174 @@
+/**
+ * Tipos del modelo de datos. Describen el contrato con Firebase RTDB y localStorage:
+ * NO renombrar campos (los datos existentes en producción usan estos nombres).
+ */
+
+export type Role = 'admin' | 'caja' | 'cocina';
+export type OrderType = 'mostrador' | 'mesa' | 'delivery';
+export type OrderStatus = 'en_curso' | 'pagando' | 'cerrada';
+export type DeliveryStatus = 'prep' | 'env' | 'ent' | string;
+export type Dict<T> = Record<string, T>;
+
+export interface User {
+  id: string;
+  name: string;
+  role: Role;
+  /** sha256(pin + ':' + id) */
+  h: string;
+}
+export type SessionUser = Pick<User, 'id' | 'name' | 'role'>;
+
+export interface MenuItem {
+  id: number;
+  cat: string;
+  name: string;
+  price: number;
+  out: boolean;
+  fav: boolean;
+}
+
+export interface ModOption {
+  n: string;
+  p: number;
+}
+export interface ModGroup {
+  id: string;
+  name: string;
+  cats: string[];
+  items: ModOption[];
+}
+
+export interface Table {
+  id: string;
+  label: string;
+  shape: 'round' | 'sq' | string;
+  zone: string;
+  x: number;
+  y: number;
+}
+
+export interface Zone {
+  id: string;
+  name: string;
+  fee: number;
+}
+
+export interface Rider {
+  id: string;
+  name: string;
+  phone?: string;
+}
+
+export interface Cfg {
+  menu: MenuItem[];
+  users: User[];
+  tables: Table[];
+  mods: ModGroup[];
+  riders: Rider[];
+  zones: Zone[];
+}
+
+export interface Extra {
+  n: string;
+  p: number;
+}
+
+export interface Item {
+  pid?: number;
+  name: string;
+  price: number;
+  qty: number;
+  note?: string;
+  ext?: Extra[];
+  sent?: boolean;
+  canceled?: boolean;
+  reason?: string;
+  cby?: string;
+  /** clave de la parte (pago parcial) que pagó este ítem */
+  paid?: string;
+  ts: number;
+  by?: string;
+}
+/** Ítem con su clave (`ik`) dentro de `orders/<k>/items`. */
+export type ItemK = Item & { ik: string };
+
+export interface Pay {
+  m: string;
+  a: number;
+}
+
+export interface Part {
+  ts: number;
+  amount: number;
+  tip: number;
+  pays: Pay[];
+  change: number;
+  kind: 'items' | 'eq';
+  by: string;
+  desc: string;
+}
+export type PartK = Part & { pk: string };
+
+export interface Client {
+  name?: string;
+  phone?: string;
+  street?: string;
+  number?: string;
+  apt?: string;
+  hood?: string;
+  zone?: string;
+  fee?: number | string;
+}
+
+export interface Order {
+  num: number | string;
+  ts: number;
+  type: OrderType;
+  status: OrderStatus;
+  user: string;
+  uid?: string;
+  items: Dict<Item>;
+  disc: number;
+  fee: number;
+  mesa?: string;
+  people?: number;
+  note?: string;
+  client?: Client;
+  zone?: string;
+  rider?: string | null;
+  dstatus?: DeliveryStatus;
+  parts?: Dict<Part>;
+  splitN?: number;
+  pays?: Pay[];
+  change?: number;
+  tip?: number;
+  total?: number;
+  closedTs?: number;
+  closedBy?: string;
+  void?: boolean;
+  voidBy?: string;
+  voidTs?: number;
+}
+export type OrderK = Order & { k: string };
+
+export interface TicketItem {
+  qty: number;
+  name: string;
+  note: string;
+  ext: string[];
+}
+export interface Ticket {
+  /** clave de la orden */
+  ok: string;
+  num: number | string;
+  where: string;
+  people: number | null;
+  ts: number;
+  status: 'nuevo' | 'preparando' | 'listo' | string;
+  by: string;
+  note: string;
+  items: TicketItem[];
+}
+
+/** Escritura multi-ruta: { 'orders/abc/status': 'cerrada', ... } */
+export type Writes = Dict<unknown>;
