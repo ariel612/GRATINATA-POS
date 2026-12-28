@@ -164,6 +164,11 @@ td input,td select{border:1px solid #ccc;border-radius:3px;padding:5px 7px;backg
 }
 #ticket h1{font-size:16px;text-align:center;margin:0}#ticket .c{text-align:center}#ticket hr{border:0;border-top:1px dashed #000;margin:5px 0}
 #ticket .r{display:flex;justify-content:space-between;gap:6px}#ticket .big{font-size:15px}#ticket .nt{padding-left:12px}
+@media(max-width:420px){
+ .top .lg{width:46px}.top .lg b{width:38px;height:38px;font-size:9px}
+ .ic button{width:40px}.ic svg{width:24px;height:24px}
+ .rt{gap:4px;padding:0 6px}.rt .sq{min-width:32px;padding:0 6px}
+}
 @media(max-width:820px){
  .R{position:fixed;inset:0;width:auto;z-index:40;display:none;border:0}
  .R.show{display:flex}.R .ph .back{display:flex}
@@ -308,6 +313,12 @@ const open=o=>o.status!=='cerrada'&&!o.void;
 const partsOf=o=>Object.entries(o.parts||{}).map(([pk,p])=>({...p,pk})).sort((a,b)=>a.ts-b.ts);
 const paidSum=o=>partsOf(o).reduce((a,p)=>a+p.amount,0);
 const remaining=o=>Math.max(0,total(o)-paidSum(o));
+const credit=o=>Math.max(0,paidSum(o)-total(o));
+const totalIf=(o,fn)=>{const c=clean(o);fn(c);return total(c)};
+function belowPaid(o,newT){const p=paidSum(o);if(p&&newT<p){toast(`Ya se cobró ${money(p)} de esta cuenta: el total no puede quedar en ${money(newT)}, bajo lo pagado`,5500);return true}return false}
+/* Montos en pesos: solo dígitos y puntos de miles (rechaza signos, letras y decimales) */
+const parseCLP=s=>{s=String(s??'').trim().replace(/^\$\s*/,'');if(!s)return NaN;if(/^\d+$/.test(s)||/^\d{1,3}(\.\d{3})+$/.test(s))return +s.replace(/\./g,'');return NaN};
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const ordersArr=()=>Object.entries(S.orders).map(([k,o])=>({...o,k}));
 const mesaLabel=id=>(S.cfg.tables.find(t=>t.id===id)||{}).label||'?';
 const mesaOrders=id=>ordersArr().filter(o=>o.type==='mesa'&&o.mesa===id&&open(o)).sort((a,b)=>a.ts-b.ts);
@@ -334,10 +345,18 @@ function addItems(k,list){
  if(o.status==='pagando'){w['orders/'+k+'/status']='en_curso';o.status='en_curso'}
  DB.multi(w).catch(writeErr);renderPanel();renderList();
 }
+function voidInTickets(k,i,reason,w){
+ const hits=[];
+ for(const [tk,t] of Object.entries(S.tickets)){if(t.ok!==k)continue;const its=arr(t.items);
+  let idx=its.findIndex(x=>x.ik===i.ik&&!x.canceled);
+  if(idx<0)idx=its.findIndex(x=>!x.ik&&!x.canceled&&x.name===i.name&&x.qty===i.qty);
+  if(idx>=0){w['tickets/'+tk+'/items/'+idx+'/canceled']=true;w['tickets/'+tk+'/items/'+idx+'/reason']=reason;hits.push(t)}}
+ return hits;
+}
 function sendComanda(k,print=true){
  const o=S.orders[k];if(!o)return;const us=oItems(o).filter(i=>!i.sent&&!i.canceled);if(!us.length)return false;
  const tk=DB.key('tickets');const ts=Date.now();
- const t={ok:k,num:o.num,where:whereOf(o),people:o.people||null,ts,status:'nuevo',by:S.user.name,note:o.note||'',items:us.map(i=>({qty:i.qty,name:i.name,note:i.note||'',ext:arr(i.ext).map(e=>e.n)}))};
+ const t={ok:k,num:o.num,where:whereOf(o),people:o.people||null,ts,status:'nuevo',by:S.user.name,note:o.note||'',items:us.map(i=>({ik:i.ik,qty:i.qty,name:i.name,note:i.note||'',ext:arr(i.ext).map(e=>e.n)}))};
  const w={['tickets/'+tk]:t};us.forEach(i=>{w['orders/'+k+'/items/'+i.ik+'/sent']=true;o.items[i.ik].sent=true});
  DB.multi(w).catch(writeErr);if(print)printTicket(kitchenHTML(t));toast('Comanda enviada a cocina');renderPanel();return true;
 }
@@ -466,7 +485,7 @@ function panelHTML(){
  ${unsent&&isOpen?`<div class="sendc"><button class="btn go" style="flex:1;padding:12px" data-act="send">🖨 Enviar comanda a cocina (${unsent})</button></div>`:''}
  ${d||o.fee?`<div class="subt"><span>Subtotal</span><span>${money(sub(o))}</span></div>${d?`<div class="subt"><span>Descuento ${o.disc}%</span><span>-${money(d)}</span></div>`:''}${o.fee?`<div class="subt"><span>Envío</span><span>${money(o.fee)}</span></div>`:''}`:''}
  <div class="tot"><span>Total:</span><b>${money(total(o))}</b></div>
- ${ps.length?`${ps.map((p,n)=>`<div class="subt" style="background:#eef8f1;color:#2c7a4b"><span>✓ Pago parcial ${n+1}${p.kind==='eq'?' (parte igual)':''} · ${esc(arr(p.pays).map(x=>x.m).join(' + '))}</span><span>-${money(p.amount)}</span></div>`).join('')}${isOpen?`<div class="tot" style="background:#3a3a3a"><span>Restante:</span><b>${money(remaining(o))}</b></div>`:''}`:''}
+ ${ps.length?`${ps.map((p,n)=>`<div class="subt" style="background:#eef8f1;color:#2c7a4b"><span>✓ Pago parcial ${n+1}${p.kind==='eq'?' (parte igual)':''} · ${esc(arr(p.pays).map(x=>x.m).join(' + '))}</span><span>-${money(p.amount)}</span></div>`).join('')}${isOpen?(credit(o)?`<div class="tot" style="background:#b03a2e"><span>Saldo a favor del cliente:</span><b>${money(credit(o))}</b></div>`:`<div class="tot" style="background:#3a3a3a"><span>Restante:</span><b>${money(remaining(o))}</b></div>`):''}`:''}
  <div class="acts">${isOpen?`<button class="btn" data-act="disc">％ Descuento</button><button class="btn" data-act="split">⑃ Dividir cuenta</button><button class="btn dk" data-act="close">${o.type==='mesa'?'Cerrar mesa '+esc(mesaLabel(o.mesa)):'Cerrar Pedido'}</button>`
   :`<span style="color:#2c9c5a;font-weight:700;align-self:center">${o.void?'Anulado':'Cerrado '+dtStr(o.closedTs||o.ts)}</span>`}</div>
  ${o.type==='delivery'&&isOpen?`<div class="acts" style="padding-top:0"><button class="btn" style="flex:1;border-color:#2fbf71;color:#2c9c5a;font-weight:700" data-act="paidnow">✓ Pagado (registrar pago antes de enviar)</button></div>`:''}
@@ -481,7 +500,7 @@ function newFormHTML(type){
  ${del?`<label><b style="color:#333">Buscar cliente</b></label><div style="position:relative"><input id="cs" placeholder="Por nombre o teléfono" autocomplete="off"><div class="sugg" id="csug" style="display:none;left:0;right:0;top:40px"></div></div><div class="full" style="border-top:1px solid #ddd"></div>`:''}
  <label>Teléfono${del?' *':''}</label><input name="phone" inputmode="tel" placeholder="+56" ${del?'required':''}>
  <label>Nombre${del?' *':''}</label><input name="name" ${del?'required':''} autofocus>
- ${del?`<label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Zona de envío</label><select name="zone" data-zsel="1" required><option value="">— Elegir zona —</option>${arr(S.cfg.zones).map(z=>`<option value="${esc(z.id)}">${esc(z.name)} · ${z.fee?money(z.fee):'Gratis'}</option>`).join('')}<option value="__manual">Otro monto (escribir)</option></select>
+ ${del?`<label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Zona de envío *</label><select name="zone" data-zsel="1" required><option value="">— Elegir zona —</option>${arr(S.cfg.zones).map(z=>`<option value="${esc(z.id)}">${esc(z.name)} · ${z.fee?money(z.fee):'Gratis'}</option>`).join('')}<option value="__manual">Otro monto (escribir)</option></select>
  <label>Costo de envío</label><input name="fee" inputmode="numeric" placeholder="$0" data-feein="1"><label>Repartidor</label><select name="rider"><option value="">—</option>${arr(S.cfg.riders).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select>`:''}
  <label>Comentario</label><textarea name="note" rows="2"></textarea>
  <div class="full" style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-act="cancelnew">Cancelar</button><button class="btn dk">Crear pedido</button></div></form>`;
@@ -491,9 +510,9 @@ function selOrder(k){const o=S.orders[k];if(!o)return;if(S.mod==='ventas'){S.vse
 /* ===== Modales ===== */
 function closeModal(){$('#modal').innerHTML=''}
 function modal(title,body,foot,big=false){$('#modal').innerHTML=`<div class="ov"><div class="md ${big?'big':''}"><div class="mh"><span>${esc(title)}</span><button data-x="c">✕</button></div>${body}${foot?`<div class="mft">${foot}</div>`:''}</div></div>`}
-function ask(title,fields,ok='Guardar',del=false){return new Promise(res=>{
+function ask(title,fields,ok='Guardar',del=false,cancelTxt='Cancelar'){return new Promise(res=>{
  const inp=f=>f.type==='select'?`<select name="${f.id}">${f.options.map(o=>`<option value="${esc(o[0])}" ${o[0]==f.value?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:`<input name="${f.id}" type="${f.type||'text'}" value="${esc(f.value??'')}" ${f.ph?`placeholder="${esc(f.ph)}"`:''} ${f.num?'inputmode="numeric"':''} ${f.pin?'inputmode="numeric" maxlength="4"':''}>`;
- $('#modal').innerHTML=`<div class="ov"><form class="md" id="askf"><div class="mh"><span>${esc(title)}</span><button type="button" data-x="c">✕</button></div><div class="mbd">${fields.map(f=>`<label>${esc(f.label)}${inp(f)}</label>`).join('')}</div><div class="mft">${del?'<button type="button" class="btn rd" data-x="d" style="margin-right:auto">Eliminar</button>':''}<button type="button" class="btn" data-x="c">Cancelar</button><button class="btn dk">${esc(ok)}</button></div></form></div>`;
+ $('#modal').innerHTML=`<div class="ov"><form class="md" id="askf"><div class="mh"><span>${esc(title)}</span><button type="button" data-x="c">✕</button></div><div class="mbd">${fields.map(f=>`<label>${esc(f.label)}${inp(f)}</label>`).join('')}</div><div class="mft">${del?'<button type="button" class="btn rd" data-x="d" style="margin-right:auto">Eliminar</button>':''}<button type="button" class="btn" data-x="c">${esc(cancelTxt)}</button><button class="btn dk">${esc(ok)}</button></div></form></div>`;
  const f=$('#askf');const first=f.querySelector('input,select');if(first){first.focus();first.select&&first.select()}
  f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));closeModal();res(d)};
  f.onclick=e=>{const x=e.target.dataset&&e.target.dataset.x;if(x==='c'){closeModal();res(null)}if(x==='d'){closeModal();res({__del:true})}};
@@ -514,19 +533,18 @@ function renderCatalog(){
 /* Cobro */
 const P={pays:[],m:'Efectivo',amt:'',k:null,part:null,tip:0,tipMode:'10'};
 const due=()=>{const o=S.orders[P.k];return P.part?P.part.amount:remaining(o)};
-const tipCalc=()=>P.tipMode==='0'?0:P.tipMode==='10'?Math.round(due()*0.1):Math.max(0,Math.round(+P.tip||0));
+const tipCalc=()=>P.tipMode==='0'?0:P.tipMode==='10'?Math.round(due()*0.1):(v=>isNaN(v)?0:v)(parseCLP(P.tip));
 const dueT=()=>due()+tipCalc();
 function openClose(k,part=null){
  const o=S.orders[k];if(!o)return;
  if(!live(o).length)return toast('El pedido no tiene productos');
- if(oItems(o).some(i=>!i.sent&&!i.canceled))sendComanda(k,true);
  P.pays=[];P.m='Efectivo';P.amt='';P.k=k;P.part=part;P.seen=remaining(o);P.tipMode=o.type==='mesa'?'10':'0';P.tip=0;renderClose();
 }
 function renderClose(){
  const o=S.orders[P.k];if(!o)return closeModal();const base=due(),tip=tipCalc(),tot=base+tip;const paid=P.pays.reduce((a,p)=>a+p.a,0);const rest=Math.max(0,tot-paid);
  const cash=P.pays.filter(p=>p.m==='Efectivo').reduce((a,p)=>a+p.a,0);const change=Math.max(0,paid-tot);
  modal(P.part?P.part.title:(o.type==='mesa'?'Cerrar mesa '+mesaLabel(o.mesa):'Cerrar pedido #'+o.num),`<div class="mbd">
- ${P.part&&P.part.desc?`<div style="color:#666">${P.part.desc}</div>`:''}${!P.part&&paidSum(o)?`<div style="color:#2c7a4b">Ya pagado en partes: ${money(paidSum(o))} de ${money(total(o))}</div>`:''}
+ ${P.part&&P.part.desc?`<div style="color:#666">${P.part.desc}</div>`:''}${!P.part&&paidSum(o)?`<div style="color:#2c7a4b">Ya pagado en partes: ${money(paidSum(o))} de ${money(total(o))}</div>`:''}${!P.part&&credit(o)?`<div style="background:#fde8e8;color:#8a1f1f;padding:8px 10px;border-radius:3px;font-weight:700">Saldo a favor del cliente: ${money(credit(o))} — devolver. Se registrará como devolución.</div>`:''}${oItems(o).some(i=>!i.sent&&!i.canceled)?`<div style="background:#fff6dd;color:#7a5b00;padding:8px 10px;border-radius:3px">Hay ${oItems(o).filter(i=>!i.sent&&!i.canceled).length} producto(s) sin enviar a cocina: se enviarán al confirmar el cobro.</div>`:''}
  <div style="display:flex;justify-content:space-between;font-size:15px"><span>${P.part||paidSum(o)?'Consumo a cobrar':'Consumo'}</span><span>${money(base)}</span></div>
  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="flex:1">Propina</span>${[['0','Sin propina'],['10','10 %'],['otro','Otro monto']].map(x=>`<button class="btn sm ${P.tipMode===x[0]?'go':''}" data-act="tipm" data-v="${x[0]}">${x[1]}</button>`).join('')}${P.tipMode==='otro'?`<input id="tipv" inputmode="numeric" value="${esc(P.tip||'')}" placeholder="$" style="width:90px">`:''}<b style="min-width:70px;text-align:right">${money(tip)}</b></div>
  <div style="display:flex;justify-content:space-between;font-size:20px;font-weight:700;border-top:1px solid #ddd;padding-top:8px"><span>Total a pagar</span><span>${money(tot)}</span></div>
@@ -538,22 +556,23 @@ function renderClose(){
  <label style="flex-direction:row;align-items:center;gap:8px;color:#333"><input type="checkbox" id="pprint" checked> Imprimir ticket de recepción</label></div>`,
  `<button class="btn" data-x="c">Cancelar</button><button class="btn dk" data-act="cpok">${P.part?'Cobrar esta parte':rest>0?'Cobrar '+money(rest)+' y cerrar':'Cerrar'}</button>`);
 }
-function addPay(){const rest=Math.max(0,dueT()-P.pays.reduce((a,p)=>a+p.a,0));const a=Math.round(+String(P.amt).replace(/\D/g,'')||rest);if(!a)return;if(P.m!=='Efectivo'&&a>rest)return toast('Con '+P.m+' no puede superar lo que falta');P.pays.push({m:P.m,a});P.amt='';renderClose()}
+function addPay(){const rest=Math.max(0,dueT()-P.pays.reduce((a,p)=>a+p.a,0));const a=String(P.amt).trim()===''?rest:parseCLP(P.amt);if(isNaN(a))return toast('Monto inválido: usa solo números, sin signo');if(!a)return;if(P.m!=='Efectivo'&&a>rest)return toast('Con '+P.m+' no puede superar lo que falta');P.pays.push({m:P.m,a});P.amt='';renderClose()}
 function finishClose(){
  const o=S.orders[P.k];
  if(!o||!open(o)||remaining(o)!==P.seen){closeModal();render();return toast('Esta cuenta cambió en otro equipo: revísala antes de cobrar',6000)}
  const tip=tipCalc();const tot=due()+tip;
  let paid=P.pays.reduce((a,p)=>a+p.a,0);
- if(paid<tot){const a=Math.round(+String(P.amt).replace(/\D/g,'')||(tot-paid));if(P.m!=='Efectivo'&&a>tot-paid)return toast('Monto mayor a lo que falta');P.pays.push({m:P.m,a});paid+=a}
+ if(paid<tot){const a=String(P.amt).trim()===''?tot-paid:parseCLP(P.amt);if(isNaN(a))return toast('Monto inválido: usa solo números, sin signo');if(P.m!=='Efectivo'&&a>tot-paid)return toast('Monto mayor a lo que falta');P.pays.push({m:P.m,a});paid+=a}
  if(paid<tot)return renderClose(),toast('Falta '+money(tot-paid));
  const pr=$('#pprint')?$('#pprint').checked:true;
  const change=paid-tot;const ts=Date.now();
+ if(oItems(o).some(i=>!i.sent&&!i.canceled))sendComanda(P.k,true);
  if(P.part)return finishPart(o,tot-tip,change,pr,tip);
- const prev=partsOf(o);const allPays=[...prev.flatMap(p=>arr(p.pays)),...P.pays];const allChange=prev.reduce((a,p)=>a+(p.change||0),0)+change;const allTip=prev.reduce((a,p)=>a+(p.tip||0),0)+tip;
+ const prev=partsOf(o);const cr=credit(o);const allPays=[...prev.flatMap(p=>arr(p.pays)),...P.pays,...(cr?[{m:'Devolución',a:-cr}]:[])];const allChange=prev.reduce((a,p)=>a+(p.change||0),0)+change;const allTip=prev.reduce((a,p)=>a+(p.tip||0),0)+tip;
  const w={['orders/'+P.k+'/status']:'cerrada',['orders/'+P.k+'/closedTs']:ts,['orders/'+P.k+'/total']:total(o),['orders/'+P.k+'/pays']:allPays,['orders/'+P.k+'/change']:allChange,['orders/'+P.k+'/closedBy']:S.user.name,['orders/'+P.k+'/tip']:allTip};
  if(o.type==='mesa'){/* mesa queda libre al cerrar */}
  DB.multi(w).catch(writeErr);Object.assign(o,{status:'cerrada',closedTs:ts,total:total(o),pays:allPays,change:allChange,tip:allTip});
- closeModal();toast((o.type==='mesa'?'Mesa '+mesaLabel(o.mesa):'Pedido #'+o.num)+' cerrado'+(change?' · Vuelto '+money(change):''),3500);
+ closeModal();toast((o.type==='mesa'?'Mesa '+mesaLabel(o.mesa):'Pedido #'+o.num)+' cerrado'+(change?' · Vuelto '+money(change):'')+(cr?' · Devolver '+money(cr)+' al cliente':''),cr?7000:3500);
  if(pr)printTicket(prev.length?partHTML(o,{amount:tot-tip,tip,pays:P.pays,change,desc:'Saldo final'},prev.length+1):receiptHTML(o));
  if(o.type==='mesa')S.sel=null;render();
 }
@@ -576,6 +595,7 @@ function saveExtras(){
  const ext=gs.flatMap(g=>arr(g.items)).filter(e=>EX.sel[e.n]).map(e=>({n:e.n,p:+e.p||0}));
  const q=Math.max(1,Math.min(i.qty,Math.round(+($('#exq')?$('#exq').value:i.qty)||i.qty)));
  const w={};
+ if(belowPaid(o,totalIf(o,c=>{const ci=c.items[EX.ik];if(q<ci.qty){ci.qty-=q;c.items.__n={...ci,qty:q,ext}}else ci.ext=ext})))return closeModal();
  if(q<i.qty){const nk=DB.key('x');const ni={...i,qty:q,ext,ts:i.ts+0.0001};delete ni.ik;w['orders/'+k+'/items/'+EX.ik+'/qty']=i.qty-q;w['orders/'+k+'/items/'+nk]=ni;i.qty-=q;o.items[nk]=ni}
  else{w['orders/'+k+'/items/'+EX.ik+'/ext']=ext.length?ext:null;i.ext=ext}
  DB.multi(w).catch(writeErr);closeModal();renderPanel();renderList();
@@ -636,7 +656,8 @@ function partHTML(o,p,n){
 
 /* ===== Impresión ===== */
 const TH=(t)=>`<h1>GRATINATA PIZZA</h1><div class="c">${t}</div><hr>`;
-function kitchenHTML(t){return TH('*** COMANDA COCINA ***')+`<div class="r big"><span>#${esc(t.num)}</span><span>${esc(t.where.toUpperCase())}${t.people?' · '+t.people+'p':''}</span></div><div>${dtStr(t.ts)} · ${esc(t.by)}</div><hr>`+arr(t.items).map(i=>`<div class="big">${i.qty} x ${esc(i.name)}</div>${arr(i.ext).map(e=>`<div class="nt big">+ ${esc(e)}</div>`).join('')}${i.note?`<div class="nt">» ${esc(i.note)}</div>`:''}`).join('')+(t.note?`<hr><div>NOTA: ${esc(t.note)}</div>`:'')+'<hr><div class="c">&nbsp;</div>'}
+function voidHTML(t,its){return TH('❌ *** ANULAR *** ❌')+`<div class="r big"><span>#${esc(t.num)}</span><span>${esc(t.where.toUpperCase())}</span></div><div>${dtStr(Date.now())} · ${esc(S.user.name)}</div><hr>`+its.map(i=>`<div class="big">ANULAR ${i.qty} x ${esc(i.name)}</div>${arr(i.ext).map(e=>`<div class="nt">+ ${esc(e)}</div>`).join('')}`).join('')+(its[0]&&its[0].reason?`<hr><div>Motivo: ${esc(its[0].reason)}</div>`:'')+'<hr><div class="c">&nbsp;</div>'}
+function kitchenHTML(t){return TH('*** COMANDA COCINA ***')+`<div class="r big"><span>#${esc(t.num)}</span><span>${esc(t.where.toUpperCase())}${t.people?' · '+t.people+'p':''}</span></div><div>${dtStr(t.ts)} · ${esc(t.by)}</div><hr>`+arr(t.items).map(i=>i.canceled?`<div class="big" style="text-decoration:line-through">${i.qty} x ${esc(i.name)}</div><div class="nt">(ANULADO)</div>`:`<div class="big">${i.qty} x ${esc(i.name)}</div>${arr(i.ext).map(e=>`<div class="nt big">+ ${esc(e)}</div>`).join('')}${i.note?`<div class="nt">» ${esc(i.note)}</div>`:''}`).join('')+(t.note?`<hr><div>NOTA: ${esc(t.note)}</div>`:'')+'<hr><div class="c">&nbsp;</div>'}
 function receiptHTML(o,pre=false){
  const c=o.client||{};const its=live(o);
  return TH(pre?'PRECUENTA':'CONTROL RECEPCIÓN')+`<div class="r big"><span>#${esc(o.num)}</span><span>${esc(whereOf(o).toUpperCase())}</span></div><div>${dtStr(o.ts)} · ${esc(o.user)}</div>${o.people?`<div>${o.people} personas</div>`:''}${c.name?`<div>${esc(c.name)} ${esc(c.phone||'')}</div>`:''}${o.type==='delivery'?`<div>${esc(addr(c))}</div>`:''}<hr>`+
@@ -653,7 +674,7 @@ function cocinaHTML(){
  const ts=Object.entries(S.tickets).map(([k,t])=>({...t,k})).filter(t=>t.status!=='entregado').sort((a,b)=>a.ts-b.ts);
  const nx={nuevo:['preparando','▶ Preparar'],preparando:['listo','✔ Listo'],listo:['entregado','Entregado']};
  return `<div class="bar"><h1>Comandas</h1><span>${ts.length} activas</span></div><div class="pg"><div class="kds">${ts.map(t=>`<div class="kc ${t.status}"><div class="h"><span>#${esc(t.num)} · ${esc(t.where)}${t.people?' · '+t.people+'p':''}</span><span>${timeStr(t.ts)} · ${Math.round((Date.now()-t.ts)/60000)}'</span></div>
- <ul>${arr(t.items).map(i=>`<li><b>${i.qty}</b> × ${esc(i.name)}${arr(i.ext).map(e=>`<em style="color:#a88a34">+ ${esc(e)}</em>`).join('')}${i.note?`<em>» ${esc(i.note)}</em>`:''}</li>`).join('')}</ul>${t.note?`<div style="padding:0 12px 8px;color:#e33">NOTA: ${esc(t.note)}</div>`:''}
+ <ul>${arr(t.items).map(i=>i.canceled?`<li style="text-decoration:line-through;color:#aaa"><b>${i.qty}</b> × ${esc(i.name)} <em style="text-decoration:none;display:inline;color:#e33;font-weight:700">ANULADO</em></li>`:`<li><b>${i.qty}</b> × ${esc(i.name)}${arr(i.ext).map(e=>`<em style="color:#a88a34">+ ${esc(e)}</em>`).join('')}${i.note?`<em>» ${esc(i.note)}</em>`:''}</li>`).join('')}</ul>${t.note?`<div style="padding:0 12px 8px;color:#e33">NOTA: ${esc(t.note)}</div>`:''}
  <div class="f"><button class="btn dk sm" data-act="tst" data-k="${t.k}" data-v="${nx[t.status][0]}">${nx[t.status][1]}</button><button class="btn sm" data-act="treprint" data-k="${t.k}">🖨</button></div></div>`).join('')||'<div style="color:#888">Sin comandas pendientes</div>'}</div></div>`;
 }
 
@@ -794,8 +815,8 @@ function fudoPanel(){
 function saveCustomer(c,fee,zone){const key=custKey(c);if(!key||!c.name)return;const prev=S.customers[key]||{};
  const rec={...prev,name:c.name,phone:c.phone,street:c.street||prev.street||'',number:c.number||prev.number||'',apt:c.apt||prev.apt||'',hood:c.hood||prev.hood||'',n:(prev.n||0)+1,last:Date.now()};if(fee!=null)rec.fee=fee;if(zone)rec.zone=zone;
  S.customers[key]=rec;DB.multi({['customers/'+key]:rec}).catch(()=>{})}
-function custSearch(q){q=q.trim().toLowerCase();const qd=q.replace(/\D/g,'');if(q.length<2)return[];
- return Object.entries(S.customers).map(([k,c])=>({...c,k})).filter(c=>(c.name||'').toLowerCase().includes(q)||(qd.length>=3&&String(c.phone||'').replace(/\D/g,'').includes(qd))).sort((a,b)=>(b.n||0)-(a.n||0)).slice(0,8)}
+function custSearch(q){q=norm(q);const qd=q.replace(/\D/g,'');if(q.length<2)return[];
+ return Object.entries(S.customers).map(([k,c])=>({...c,k})).filter(c=>norm(c.name).includes(q)||(qd.length>=3&&String(c.phone||'').replace(/\D/g,'').includes(qd))).sort((a,b)=>(b.n||0)-(a.n||0)).slice(0,8)}
 function fillCustomer(k){const c=S.customers[k];const f=$('#R form[data-form=new]');if(!c||!f)return;
  for(const x of ['phone','name','street','number','apt','hood'])if(f[x])f[x].value=c[x]||'';if(f.zone&&c.zone&&arr(S.cfg.zones).some(z=>z.id===c.zone)){f.zone.value=c.zone;f.fee.value=(arr(S.cfg.zones).find(z=>z.id===c.zone)||{}).fee||0}else if(f.fee&&c.fee!=null){f.fee.value=c.fee;if(f.zone)f.zone.value='__manual'}$('#csug').style.display='none';$('#cs').value='';toast('Cliente cargado: '+c.name,1500)}
 function waText(o){const c=o.client||{};const its=live(o);const paid=o.status==='cerrada';
@@ -866,8 +887,12 @@ function addTable(shape){if(!canEdit())return;const n=Math.max(0,...S.cfg.tables
  S.cfg.tables=[...S.cfg.tables,{id:'m'+n,label:String(n),shape,zone:S.zone,x:280,y:320}];saveTables();render()}
 
 /* ===== Eventos ===== */
-async function tryPin(){const pin=S.pin;let found=null;for(const u of S.cfg.users){if(await sha(pin+':'+u.id)===u.h){found=u;break}}S.pin='';
- if(found){S.user={id:found.id,name:found.name,role:found.role};saveUser();S.mod=modsFor()[0];S.sub=subsFor(S.mod)[0][0];S.sel=null;render()}else{toast('PIN incorrecto');render()}}
+async function pinTaken(pin,exceptId){for(const u of S.cfg.users){if(u.id!==exceptId&&await sha(pin+':'+u.id)===u.h)return u}return null}
+const LK='gpos_pinlock';
+const pinLock=()=>{try{return JSON.parse(localStorage[LK]||'{"n":0,"until":0}')}catch(e){return{n:0,until:0}}};
+async function tryPin(){const lk=pinLock();if(Date.now()<lk.until){S.pin='';render();return toast('Demasiados intentos: espera '+Math.ceil((lk.until-Date.now())/1000)+' s',3000)}
+ const pin=S.pin;let found=null;for(const u of S.cfg.users){if(await sha(pin+':'+u.id)===u.h){found=u;break}}S.pin='';
+ if(found){localStorage.removeItem(LK);S.user={id:found.id,name:found.name,role:found.role};saveUser();S.mod=modsFor()[0];S.sub=subsFor(S.mod)[0][0];S.sel=null;render()}else{const l=pinLock();l.n=(l.n||0)+1;if(l.n>=5){l.until=Date.now()+30000*Math.pow(2,Math.min(4,l.n-5));toast('PIN incorrecto. Bloqueado '+Math.round((l.until-Date.now())/1000)+' s',3500)}else toast('PIN incorrecto ('+l.n+' de 5)');localStorage[LK]=JSON.stringify(l);render()}}
 async function act(a,d,el){
  const k=S.sel&&S.sel.k;const o=k&&S.orders[k];
  switch(a){
@@ -894,20 +919,23 @@ async function act(a,d,el){
  case'item':{if(!o||!open(o))break;const i=o.items[d.ik];if(!i||i.paid)break;
   if(i.sent){const r=await ask(i.name,[{id:'n',label:'Nota (ya enviado a cocina: para cambiar cantidad cancela y vuelve a agregar)',value:i.note||''}],'Guardar');if(r){DB.multi({['orders/'+k+'/items/'+d.ik+'/note']:r.n.trim()}).catch(writeErr)}break}
   const r=await ask(i.name,[{id:'q',label:'Cantidad',type:'number',value:i.qty,num:true},{id:'n',label:'Nota para cocina',value:i.note||'',ph:'sin cebolla, bien cocida…'}],'Guardar');
-  if(r){const q=Math.max(0,Math.round(+r.q||0));DB.multi(q?{['orders/'+k+'/items/'+d.ik+'/qty']:q,['orders/'+k+'/items/'+d.ik+'/note']:r.n.trim()}:{['orders/'+k+'/items/'+d.ik]:null}).catch(writeErr)}break}
+  if(r){const q=Math.max(0,Math.round(+r.q||0));if(belowPaid(o,totalIf(o,c=>{if(q)c.items[d.ik].qty=q;else delete c.items[d.ik]})))break;DB.multi(q?{['orders/'+k+'/items/'+d.ik+'/qty']:q,['orders/'+k+'/items/'+d.ik+'/note']:r.n.trim()}:{['orders/'+k+'/items/'+d.ik]:null}).catch(writeErr)}break}
  case'cxi':{if(!o)break;const i=o.items[d.ik];if(!i||i.paid)break;
+  if(belowPaid(o,totalIf(o,c=>{c.items[d.ik].canceled=true})))break;
   if(!i.sent){DB.multi({['orders/'+k+'/items/'+d.ik]:null}).catch(writeErr);delete o.items[d.ik];renderPanel();renderList();break}
-  const r=await ask('Cancelar '+i.name,[{id:'r',label:'Motivo',type:'select',value:'Error de registro',options:['Error de registro','Cambio de producto','Cliente se arrepintió','Producto agotado','Otro'].map(x=>[x,x])}],'Cancelar producto');
-  if(r){DB.multi({['orders/'+k+'/items/'+d.ik+'/canceled']:true,['orders/'+k+'/items/'+d.ik+'/reason']:r.r,['orders/'+k+'/items/'+d.ik+'/cby']:S.user.name}).catch(writeErr)}break}
+  const r=await ask('Cancelar '+i.name,[{id:'r',label:'Motivo',type:'select',value:'Error de registro',options:['Error de registro','Cambio de producto','Cliente se arrepintió','Producto agotado','Otro'].map(x=>[x,x])}],'Cancelar producto',false,'Volver');
+  if(r){const w={['orders/'+k+'/items/'+d.ik+'/canceled']:true,['orders/'+k+'/items/'+d.ik+'/reason']:r.r,['orders/'+k+'/items/'+d.ik+'/cby']:S.user.name};
+   const hits=voidInTickets(k,{...i,ik:d.ik},r.r,w);DB.multi(w).catch(writeErr);
+   const tt=hits[0]||{num:o.num,where:whereOf(o)};printTicket(voidHTML(tt,[{qty:i.qty,name:i.name,ext:arr(i.ext).map(e=>e.n),reason:r.r}]));toast('Producto cancelado · se avisó a cocina',3000)}break}
  case'send':if(k)sendComanda(k);break;
  case'pagando':if(!o)break;{const ns=o.status==='pagando'?'en_curso':'pagando';DB.multi({['orders/'+k+'/status']:ns}).catch(writeErr);if(ns==='pagando'){if(oItems(o).some(i=>!i.sent&&!i.canceled))sendComanda(k);printTicket(receiptHTML(o,true));toast('Precuenta impresa · estado Pagando')}}break;
  case'precuenta':if(o)printTicket(receiptHTML(o,open(o)));break;
  case'editinfo':{if(!o)break;const c=o.client||{};const f=o.type==='mesa'?[{id:'people',label:'Personas',type:'number',value:o.people||1,num:true},{id:'note',label:'Comentario',value:o.note||''}]
    :[{id:'name',label:'Nombre',value:c.name||''},{id:'phone',label:'Teléfono',value:c.phone||''},...(o.type==='delivery'?[{id:'street',label:'Calle',value:c.street||''},{id:'number',label:'Número',value:c.number||''},{id:'apt',label:'Depto',value:c.apt||''},{id:'hood',label:'Barrio',value:c.hood||''},{id:'zone',label:'Zona de envío',type:'select',value:(arr(S.cfg.zones).find(z=>z.name===o.zone)||{}).id||'__manual',options:[...arr(S.cfg.zones).map(z=>[z.id,z.name+' · '+(z.fee?money(z.fee):'Gratis')]),['__manual','Otro monto (usar el valor de abajo)']]},{id:'fee',label:'Costo de envío (si es otro monto)',value:o.fee||'',num:true}]:[]),{id:'note',label:'Comentario',value:o.note||''}];
   const r=await ask('Editar pedido',f,'Guardar');if(!r)break;const w={['orders/'+k+'/note']:r.note||''};
-  if(o.type==='mesa')w['orders/'+k+'/people']=Math.max(1,+r.people||1);else{const {note,fee,zone,...cl}=r;w['orders/'+k+'/client']={...c,...cl};if(o.type==='delivery'){const z=arr(S.cfg.zones).find(x=>x.id===zone);w['orders/'+k+'/fee']=z?(+z.fee||0):Math.max(0,+String(fee||0).replace(/\D/g,'')||0);w['orders/'+k+'/zone']=z?z.name:'Otro monto'}}
+  if(o.type==='mesa')w['orders/'+k+'/people']=Math.max(1,+r.people||1);else{const {note,fee,zone,...cl}=r;w['orders/'+k+'/client']={...c,...cl};if(o.type==='delivery'){const z=arr(S.cfg.zones).find(x=>x.id===zone);const fv=String(fee??'').trim()===''?0:parseCLP(fee);if(!z&&isNaN(fv))return toast('Costo de envío inválido: usa solo números, sin signo');const nf=z?(+z.fee||0):fv;if(belowPaid(o,totalIf(o,c=>{c.fee=nf})))break;w['orders/'+k+'/fee']=nf;w['orders/'+k+'/zone']=z?z.name:'Otro monto'}}
   DB.multi(w).catch(writeErr);break}
- case'disc':{if(!o)break;const r=await ask('Aplicar descuento',[{id:'p',label:'Descuento %',type:'select',value:String(o.disc||0),options:[0,5,10,15,20,25,30,50,100].map(x=>[String(x),x?x+' %':'Sin descuento'])}],'Aplicar');if(r)DB.multi({['orders/'+k+'/disc']:+r.p}).catch(writeErr);break}
+ case'disc':{if(!o)break;const r=await ask('Aplicar descuento',[{id:'p',label:'Descuento %',type:'select',value:String(o.disc||0),options:[0,5,10,15,20,25,30,50,100].map(x=>[String(x),x?x+' %':'Sin descuento'])}],'Aplicar');if(r&&!belowPaid(o,totalIf(o,c=>{c.disc=+r.p})))DB.multi({['orders/'+k+'/disc']:+r.p}).catch(writeErr);break}
  case'close':if(k)openClose(k);break;
  case'split':openSplit();break;
  case'paidnow':if(k){openClose(k);P.m='Transferencia';P.tipMode='0';renderClose();$('#modal .mh span').textContent='Registrar pago · Pedido #'+o.num}break;
@@ -918,13 +946,13 @@ async function act(a,d,el){
  case'edrider':{const rd=arr(S.cfg.riders).find(x=>x.id===d.id);const r=await ask('Editar repartidor',[{id:'n',label:'Nombre',value:rd.name},{id:'p',label:'WhatsApp',value:rd.phone}],'Guardar');if(!r)break;if(phoneWA(r.p).length<11)return toast('Revisa el número');rd.name=r.n.trim()||rd.name;rd.phone=r.p.trim();saveCfg('riders');render();break}
  case'delrider':{const rd=arr(S.cfg.riders).find(x=>x.id===d.id);if(await confirmBox('¿Eliminar a <b>'+esc(rd.name)+'</b>?','Eliminar',true)){S.cfg.riders=arr(S.cfg.riders).filter(x=>x.id!==d.id);saveCfg('riders');render()}break}
  case'addzone2':{const r=await ask('Nueva zona de envío',[{id:'n',label:'Nombre (ej: Los Laureles, Sector Huinganal)'},{id:'p',label:'Costo de envío (0 = gratis)',num:true}],'Agregar');if(!r||!r.n.trim())break;if(!canEdit())break;
-  S.cfg.zones=[...arr(S.cfg.zones),{id:'z'+Date.now().toString(36),name:r.n.trim(),fee:Math.max(0,Math.round(+String(r.p).replace(/\D/g,'')||0))}];saveCfg('zones');render();break}
+  S.cfg.zones=[...arr(S.cfg.zones),{id:'z'+Date.now().toString(36),name:r.n.trim(),fee:(v=>isNaN(v)?(toast('Costo inválido: quedó en $0'),0):v)(String(r.p).trim()===''?0:parseCLP(r.p))}];saveCfg('zones');render();break}
  case'delzone':{const z=arr(S.cfg.zones)[+d.i];if(z&&await confirmBox('¿Eliminar la zona <b>'+esc(z.name)+'</b>?','Eliminar',true)){S.cfg.zones=arr(S.cfg.zones).filter((_,i)=>i!==+d.i);saveCfg('zones');render()}break}
  case'addgrp':case'edgrp':{const cats=[...new Set(S.cfg.menu.map(m=>m.cat))];const g=a==='edgrp'?S.cfg.mods[+d.i]:{id:'g'+Date.now().toString(36),name:'',cats:[],items:[]};
   const r=await ask(a==='edgrp'?'Editar grupo':'Nuevo grupo de extras',[{id:'n',label:'Nombre',value:g.name},{id:'c',label:'Categorías donde se ofrece (separadas por coma)',value:arr(g.cats).join(', '),ph:cats.slice(0,3).join(', ')}],'Guardar',a==='edgrp');if(!r)break;
   if(r.__del){S.cfg.mods=S.cfg.mods.filter(x=>x!==g)}else{g.name=r.n.trim()||'Extras';g.cats=r.c.split(',').map(s=>s.trim()).filter(Boolean);if(a==='addgrp')S.cfg.mods=[...arr(S.cfg.mods),g]}
   saveCfg('mods');render();break}
- case'addmi':{const r=await ask('Nuevo extra',[{id:'n',label:'Nombre'},{id:'p',label:'Precio',num:true}],'Agregar');if(!r||!r.n.trim())break;const g=S.cfg.mods[+d.i];g.items=[...arr(g.items),{n:r.n.trim(),p:Math.max(0,Math.round(+String(r.p).replace(/\D/g,'')||0))}];saveCfg('mods');render();break}
+ case'addmi':{const r=await ask('Nuevo extra',[{id:'n',label:'Nombre'},{id:'p',label:'Precio',num:true}],'Agregar');if(!r||!r.n.trim())break;const g=S.cfg.mods[+d.i];const pv=parseCLP(r.p);if(isNaN(pv))return toast('Precio inválido: usa solo números');g.items=[...arr(g.items),{n:r.n.trim(),p:pv}];saveCfg('mods');render();break}
  case'delmi':{const g=S.cfg.mods[+d.i];g.items=arr(g.items).filter((_,i)=>i!==+d.e);saveCfg('mods');render();break}
  case'ext':if(k)openExtras(k,d.ik);break;
  case'extt':EX.sel[d.v]=!EX.sel[d.v];{const qv=$('#exq')&&$('#exq').value;renderExtras();if(qv&&$('#exq'))$('#exq').value=qv}break;
@@ -960,12 +988,12 @@ async function act(a,d,el){
  case'hcsvf':{const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';download('fudo_'+H.from+'_'+H.to+'.csv','\ufeff'+['id,fecha,hora_inicio,hora_cierre,tipo,mesa,personas,cliente,pago,total,descuento,propina,envio,anulada,detalle',...hFiltered().map(({r})=>[r[0],r[11],r[12],r[13],HT[r[1]]||r[1],r[2]||'',r[3]||'',r[4],r[6],r[7],r[8],r[9],r[10],r[15]?'SI':'',r[16].map(i=>i[0]+'x '+i[1]).join(' | ')].map(q).join(','))].join('\n'));break}
  case'pcat':S.pcat=d.v;S.pq='';render();break;
  case'addprod':{const cats=[...new Set(S.cfg.menu.map(m=>m.cat))];const r=await ask('Nuevo producto',[{id:'n',label:'Nombre'},{id:'c',label:'Categoría',type:'select',value:S.pcat||cats[0],options:[...cats.map(c=>[c,c]),['__new','+ Nueva categoría…']]},{id:'nc',label:'Nueva categoría (si corresponde)'},{id:'p',label:'Precio',num:true}],'Crear');
-  if(!r)break;const cat=r.c==='__new'?r.nc.trim():r.c;const p=Math.round(+String(r.p).replace(/\D/g,''));if(!r.n.trim()||!cat||!(p>=0))return toast('Completa nombre, categoría y precio');if(!canEdit())break;
+  if(!r)break;const cat=r.c==='__new'?r.nc.trim():r.c;const p=parseCLP(r.p);if(!r.n.trim()||!cat||isNaN(p))return toast('Completa nombre, categoría y precio (solo números)');if(p===0&&!await confirmBox('¿Crear <b>'+esc(r.n.trim())+'</b> con precio <b>$0</b>?','Crear a $0'))break;if(!canEdit())break;
   S.cfg.menu=[...S.cfg.menu,{id:Math.max(0,...S.cfg.menu.map(m=>m.id))+1,cat,name:r.n.trim(),price:p,out:false,fav:false}];saveMenu();render();break}
  case'delprod':{const m=S.cfg.menu.find(x=>x.id==d.id);if(m&&await confirmBox('¿Eliminar <b>'+esc(m.name)+'</b>?','Eliminar',true)){S.cfg.menu=S.cfg.menu.filter(x=>x.id!=d.id);saveMenu();render()}break}
  case'adduser':{const r=await ask('Nuevo usuario',[{id:'n',label:'Nombre'},{id:'r',label:'Rol',type:'select',value:'caja',options:[['caja','Caja / garzón'],['cocina','Cocina'],['admin','Administrador']]},{id:'p',label:'PIN (4 dígitos)',pin:true}],'Crear');
-  if(!r)break;if(!r.n.trim()||!/^\d{4}$/.test(r.p))return toast('Nombre y PIN de 4 dígitos');const id='u'+Date.now().toString(36);S.cfg.users=[...S.cfg.users,{id,name:r.n.trim(),role:r.r,h:await sha(r.p+':'+id)}];if(saveUsers())render();break}
- case'userpin':{const u=S.cfg.users.find(x=>x.id===d.id);const r=await ask('Nuevo PIN de '+u.name,[{id:'p',label:'PIN (4 dígitos)',pin:true}],'Guardar');if(!r)break;if(!/^\d{4}$/.test(r.p))return toast('El PIN debe tener 4 dígitos');u.h=await sha(r.p+':'+u.id);if(saveUsers())toast('PIN actualizado');break}
+  if(!r)break;if(!r.n.trim()||!/^\d{4}$/.test(r.p))return toast('Nombre y PIN de 4 dígitos');{const dup=await pinTaken(r.p,null);if(dup)return toast('Ese PIN ya lo usa '+dup.name+': elige otro',4000)}const id='u'+Date.now().toString(36);S.cfg.users=[...S.cfg.users,{id,name:r.n.trim(),role:r.r,h:await sha(r.p+':'+id)}];if(saveUsers())render();break}
+ case'userpin':{const u=S.cfg.users.find(x=>x.id===d.id);const r=await ask('Nuevo PIN de '+u.name,[{id:'p',label:'PIN (4 dígitos)',pin:true}],'Guardar');if(!r)break;if(!/^\d{4}$/.test(r.p))return toast('El PIN debe tener 4 dígitos');{const dup=await pinTaken(r.p,u.id);if(dup)return toast('Ese PIN ya lo usa '+dup.name+': elige otro',4000)}u.h=await sha(r.p+':'+u.id);if(saveUsers())toast('PIN actualizado');break}
  case'deluser':{const u=S.cfg.users.find(x=>x.id===d.id);if(u.id===S.user.id)return toast('No puedes eliminarte a ti mismo');if(await confirmBox('¿Eliminar a <b>'+esc(u.name)+'</b>?','Eliminar',true)){S.cfg.users=S.cfg.users.filter(x=>x.id!==u.id);if(saveUsers())render()}break}
  }
 }
@@ -975,44 +1003,52 @@ let saving=false;
 document.addEventListener('submit',async e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();if(saving)return;saving=true;
  try{await submitForm(f)}finally{saving=false}});
 async function submitForm(f){const d=Object.fromEntries(new FormData(f));
+ if(f.dataset.form==='new'&&f.dataset.type==='delivery'){const fv=String(d.fee??'').trim()===''?0:parseCLP(d.fee);if(isNaN(fv)){toast('Costo de envío inválido: usa solo números, sin signo');f.fee&&f.fee.focus();return}d.fee=fv}
  if(f.dataset.form==='opentable'){const id=S.sel.mesa;if(mesaOrder(id))return selOrder(mesaOrder(id).k);const k=await createOrder('mesa',{mesa:id,people:Math.max(1,+d.people||1),note:d.note||''});if(k){S.sel={kind:'order',k,mesa:id};render()}}
  if(f.dataset.form==='new'){const t=f.dataset.type;const client={name:d.name.trim(),phone:d.phone.trim()};if(t==='delivery')Object.assign(client,{street:d.street.trim(),number:d.number.trim(),apt:d.apt.trim(),hood:d.hood.trim()});
-  const k=await createOrder(t,{client,note:d.note||'',fee:t==='delivery'?Math.max(0,+String(d.fee||0).replace(/\D/g,'')||0):0,rider:d.rider||null,zone:t==='delivery'?zoneName(d.zone):null});
-  saveCustomer(client,t==='delivery'?Math.max(0,+String(d.fee||0).replace(/\D/g,'')||0):null,d.zone&&d.zone!=='__manual'?d.zone:null);if(k){dropDraft(t);S.sel={kind:'order',k};render();setTimeout(()=>{const i=$('#ps');i&&i.focus()},30)}}
+  const k=await createOrder(t,{client,note:d.note||'',fee:t==='delivery'?d.fee:0,rider:d.rider||null,zone:t==='delivery'?zoneName(d.zone):null});
+  saveCustomer(client,t==='delivery'?d.fee:null,d.zone&&d.zone!=='__manual'?d.zone:null);if(k){dropDraft(t);S.sel={kind:'order',k};render();setTimeout(()=>{const i=$('#ps');i&&i.focus()},30)}}
 }
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.f!==undefined){S.f[t.dataset.f]=t.value;render()}
  if(t.name==='wamode'){localStorage.gpos_wa=t.value;toast('Guardado en este equipo',1200)}
  if(t.dataset.zsel){const f=t.form;const z=arr(S.cfg.zones).find(x=>x.id===t.value);if(z&&f.fee)f.fee.value=z.fee;else if(t.value==='__manual'&&f.fee){f.fee.value='';f.fee.focus()}}
- if(t.dataset.zf){const z=arr(S.cfg.zones)[+t.dataset.i];if(!z)return;if(t.dataset.zf==='fee'){const p=Math.round(+t.value.replace(/\D/g,''));if(!(p>=0))return;z.fee=p}else{if(!t.value.trim())return;z.name=t.value.trim()}saveCfg('zones');toast('Guardado',900)}
+ if(t.dataset.zf){const z=arr(S.cfg.zones)[+t.dataset.i];if(!z)return;if(t.dataset.zf==='fee'){const p=parseCLP(t.value);if(isNaN(p)){t.value=z.fee;return toast('Costo inválido')}z.fee=p}else{if(!t.value.trim())return;z.name=t.value.trim()}saveCfg('zones');toast('Guardado',900)}
  if(t.dataset.rider){const k=S.sel&&S.sel.k;if(!k)return;if(t.value==='__new'){newRider().then(rd=>{if(rd)DB.multi({['orders/'+k+'/rider']:rd.id}).catch(writeErr);render()});return}DB.multi({['orders/'+k+'/rider']:t.value||null}).catch(writeErr)}
- if(t.dataset.mf){const g=S.cfg.mods[+t.dataset.g],e=g&&arr(g.items)[+t.dataset.e];if(!e)return;if(t.dataset.mf==='p'){const p=Math.round(+t.value.replace(/\D/g,''));if(!(p>=0))return;e.p=p}else{if(!t.value.trim())return;e.n=t.value.trim()}saveCfg('mods');toast('Guardado',900)}
+ if(t.dataset.mf){const g=S.cfg.mods[+t.dataset.g],e=g&&arr(g.items)[+t.dataset.e];if(!e)return;if(t.dataset.mf==='p'){const p=parseCLP(t.value);if(isNaN(p)){t.value=e.p;return toast('Precio inválido')}e.p=p}else{if(!t.value.trim())return;e.n=t.value.trim()}saveCfg('mods');toast('Guardado',900)}
  if(t.dataset.h!==undefined){H[t.dataset.h]=t.value;H.lim=200;render()}
  if(t.id==='hy')hLoad(t.value);
  if(t.dataset.pf){const m=S.cfg.menu.find(x=>x.id==t.dataset.id);if(!m)return;const k=t.dataset.pf;
-  if(k==='price'){const p=Math.round(+t.value);if(!(p>=0)){t.value=m.price;return}m.price=p}else if(k==='fav'||k==='out')m[k]=t.checked;else{if(!t.value.trim()){t.value=m[k];return}m[k]=t.value.trim()}saveMenu();toast('Guardado',900)}
+  if(k==='price'){const p=parseCLP(t.value);if(isNaN(p)){t.value=m.price;return toast('Precio inválido: usa solo números')}m.price=p}else if(k==='fav'||k==='out')m[k]=t.checked;else{if(!t.value.trim()){t.value=m[k];return}m[k]=t.value.trim()}saveMenu();toast('Guardado',900)}
  if(t.dataset.uf){const u=S.cfg.users.find(x=>x.id===t.dataset.id);if(u.id===S.user.id&&t.value!=='admin'){t.value='admin';return toast('No puedes quitarte el rol de administrador')}u.role=t.value;saveUsers()}
 });
 document.addEventListener('input',e=>{const t=e.target;
- if(t.id==='ps'){const q=t.value.trim().toLowerCase();const s=$('#sugg');if(!q){s.style.display='none';return}const r=S.cfg.menu.filter(m=>!m.out&&m.name.toLowerCase().includes(q)).slice(0,12);
+ if(t.id==='ps'){const q=norm(t.value);const s=$('#sugg');if(!q){s.style.display='none';return}const r=S.cfg.menu.filter(m=>!m.out&&(norm(m.name).includes(q)||norm(m.cat).includes(q)||(q==='pizza'&&norm(m.cat)==='pizzas'))).slice(0,30);
   s.innerHTML=r.map(m=>`<div data-act="sug" data-id="${m.id}"><span>${esc(m.name)}</span><b>${money(m.price)}</b></div>`).join('')||'<div style="color:#999;cursor:default">Sin resultados</div>';s.style.display='block'}
  else if(t.id==='tq'){S.tq=t.value;const l=$('#L');if(l)l.innerHTML=mesasHTML();const q=S.tq.trim().toLowerCase();if(q){const tb=S.cfg.tables.find(x=>x.label.toLowerCase()===q);if(tb&&tb.zone!==S.zone){S.zone=tb.zone;l.innerHTML=mesasHTML()}}}
- else if(t.id==='pq'){S.pq=t.value;const f=S.pq.toLowerCase();$('#ptb').innerHTML=prodRows(S.cfg.menu.filter(m=>!f||m.name.toLowerCase().includes(f)))}
+ else if(t.id==='pq'){S.pq=t.value;const f=norm(S.pq);$('#ptb').innerHTML=prodRows(S.cfg.menu.filter(m=>!f||norm(m.name).includes(f)||norm(m.cat).includes(f)))}
  else if(t.id==='hq'){H.q=t.value;clearTimeout(H.qt);H.qt=setTimeout(()=>{const a=document.activeElement===t;render();if(a){const n=$('#hq');n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)}
  else if(t.id==='spn'){const n=Math.max(2,Math.round(+t.value||2));if(n!==SP.n){SP.n=n;clearTimeout(SP.t);SP.t=setTimeout(()=>{renderSplit();const i=$('#spn');if(i){i.focus();i.setSelectionRange&&0}},500)}}
- else if(t.dataset.feein){const z=t.form&&t.form.zone;if(z){const zz=arr(S.cfg.zones).find(x=>x.id===z.value);if(!zz||String(zz.fee)!==t.value.replace(/\D/g,''))z.value=t.value?'__manual':''}}
+ else if(t.dataset.feein){const z=t.form&&t.form.zone;if(z){const zz=arr(S.cfg.zones).find(x=>x.id===z.value);if(!zz||zz.fee!==parseCLP(t.value))z.value=t.value?'__manual':''}}
  else if(t.id==='cs'){const r=custSearch(t.value);const s=$('#csug');if(!r.length){s.style.display=t.value.trim().length>=2?'block':'none';s.innerHTML='<div style="color:#999;cursor:default">Sin clientes guardados con ese dato</div>';return}
   s.innerHTML=r.map(c=>`<div data-act="csel" data-k="${esc(c.k)}"><span><b>${esc(c.name)}</b><br><small>${esc(c.phone||'')} · ${esc(addr(c))}</small></span><small>${c.n||0} ped.</small></div>`).join('');s.style.display='block'}
- else if(t.id==='tipv'){P.tip=t.value.replace(/\D/g,'');clearTimeout(P.tt);P.tt=setTimeout(()=>{renderClose();const i=$('#tipv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},600)}
- else if(t.id==='pamt'){P.amt=t.value.replace(/\D/g,'')}
+ else if(t.id==='tipv'){P.tip=t.value;clearTimeout(P.tt);P.tt=setTimeout(()=>{renderClose();const i=$('#tipv');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},600)}
+ else if(t.id==='pamt'){P.amt=t.value}
 });
+document.addEventListener('invalid',e=>{const t=e.target;if(t.validity.valueMissing)t.setCustomValidity(t.name==='zone'?'Elige una zona de envío (o "Otro monto")':'Completa este campo');else if(t.validity.rangeUnderflow)t.setCustomValidity('El valor mínimo es '+t.min);},true);
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(t&&t.setCustomValidity)t.setCustomValidity('')},true));
 document.addEventListener('focusout',e=>{const t=e.target;if(t.name==='phone'&&t.form&&t.form.dataset.form==='new'&&t.form.dataset.type==='delivery'){const k=custKey({phone:t.value});if(k&&S.customers[k]&&!t.form.name.value)fillCustomer(k)}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ps'){const f=$('#sugg [data-act=sug]');if(f){e.preventDefault();f.click()}}
+document.addEventListener('keydown',e=>{if(!S.user&&!$('#modal').innerHTML&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(/^[0-9]$/.test(e.key)){e.preventDefault();act('pin',{v:e.key});return}if(e.key==='Backspace'){e.preventDefault();act('pin',{v:'⌫'});return}if(e.key==='Escape'){act('pin',{v:'C'});return}}
+ if(e.key==='Enter'&&e.target.id==='ps'){const f=$('#sugg [data-act=sug]');if(f){e.preventDefault();f.click()}}
  if(e.key==='Enter'&&e.target.id==='tq'){const q=S.tq.trim().toLowerCase();const tb=S.cfg.tables.find(x=>x.label.toLowerCase()===q);if(tb){S.zone=tb.zone;S.tq='';act('tbl',{id:tb.id})}}
  if(e.key==='Enter'&&e.target.id==='pamt'){e.preventDefault();addPay()}
  if(e.key==='Escape'&&$('#modal').innerHTML&&!$('#askf'))closeModal()});
 document.addEventListener('click',e=>{if(!e.target.closest('.adw')){const s=$('#sugg');if(s)s.style.display='none'}});
 setInterval(()=>{if(S.user&&(S.mod==='cocina'||(S.mod==='rest'&&S.sub==='delivery')))softRender()},30000);
+/* Accesibilidad: etiqueta los botones de solo ícono */
+const A11Y={'‹':'Volver','✕':'Cerrar','✎':'Editar','🧾':'Imprimir','☑':'Pagando','☰':'Configurar salas y mesas','−':'Menos','+':'Más','🖨':'Reimprimir'};
+function a11y(root=document){root.querySelectorAll('button:not([aria-label])').forEach(b=>{const tx=b.textContent.trim();const l=b.title||(b.classList.contains('plus')?'Abrir catálogo de productos':A11Y[tx])||'';if(l)b.setAttribute('aria-label',l);else if(!tx&&b.dataset.v&&MODS[b.dataset.v])b.setAttribute('aria-label',MODS[b.dataset.v].t)})}
+new MutationObserver(()=>a11y()).observe(document.body,{childList:true,subtree:true});
 render();
 if(FB)setTimeout(flush,0);
 </script></body></html>
