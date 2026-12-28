@@ -11,7 +11,7 @@ import { ask, confirmBox } from '../../ui/modal';
 import { printTicket, receiptHTML } from '../../ui/print';
 import { render, renderList, renderPanel } from '../../ui/render';
 import { selOrder } from '../panel/view';
-import { addItems, sendComanda } from './actions';
+import { addItems, blockedBelowPaid, sendComanda } from './actions';
 
 /** Acciones data-act de orders. */
 export const handlers: Handlers = {
@@ -80,6 +80,10 @@ export const handlers: Handlers = {
     );
     if (r) {
       const q = Math.max(0, Math.round(+r.q || 0));
+      const items = { ...o.items };
+      if (q) items[d.ik] = { ...i, qty: q };
+      else delete items[d.ik];
+      if (blockedBelowPaid(o, { ...o, items })) return;
       DB.multi(
         q
           ? {
@@ -94,6 +98,7 @@ export const handlers: Handlers = {
     if (!o) return;
     const i = o.items[d.ik];
     if (!i || i.paid) return;
+    if (blockedBelowPaid(o, { ...o, items: { ...o.items, [d.ik]: { ...i, canceled: true } } })) return;
     if (!i.sent) {
       DB.multi({ ['orders/' + k + '/items/' + d.ik]: null }).catch(writeErr);
       delete o.items[d.ik];
@@ -208,7 +213,8 @@ export const handlers: Handlers = {
       ],
       'Aplicar',
     );
-    if (r) DB.multi({ ['orders/' + k + '/disc']: +r.p }).catch(writeErr);
+    if (!r || blockedBelowPaid(o, { ...o, disc: +r.p })) return;
+    DB.multi({ ['orders/' + k + '/disc']: +r.p }).catch(writeErr);
   },
   dst: ({ d, k, o }) => {
     if (o) {

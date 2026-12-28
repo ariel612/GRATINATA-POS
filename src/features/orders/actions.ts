@@ -1,15 +1,21 @@
 import { RT } from '../../core/runtime';
 import { S, me } from '../../core/state';
 import { toast } from '../../core/toast';
-import { arr } from '../../core/utils';
+import { arr, money } from '../../core/utils';
 import { DB, nextNum, writeErr } from '../../data/db';
-import { oItems, open, whereOf } from '../../domain/orders';
+import { belowPaid, oItems, open, paidSum, whereOf } from '../../domain/orders';
 import { canEdit } from '../../domain/permissions';
 import { kitchenHTML, printTicket } from '../../ui/print';
 import { renderList, renderPanel } from '../../ui/render';
 import type { Item, MenuItem, Order, OrderType, Ticket, Writes } from '../../core/types';
 
 /** Crea un pedido y devuelve su clave (o null si no se puede editar todavía). */
+/** Avisa y devuelve true si el cambio dejaría el total por debajo de lo ya cobrado (QA #1). */
+export function blockedBelowPaid(o: Order, next: Order): boolean {
+  if (!belowPaid(o, next)) return false;
+  toast('Ya se cobró ' + money(paidSum(o)) + ': no se puede bajar el total por debajo de lo pagado', 5000);
+  return true;
+}
 export async function createOrder(type: OrderType, extra?: Partial<Order>): Promise<string | null> {
   if (!canEdit()) return null;
   const k = DB.key('orders');

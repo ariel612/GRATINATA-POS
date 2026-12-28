@@ -2,14 +2,16 @@ import { test, expect } from './fixtures';
 
 /**
  * Bugs del reporte QA (docs/QA-REPORT.md). En el legacy fallan → test.fail().
- * Cuando se corrigen en la app modular, se marca el proyecto "app" como esperado-pasar.
+ * Cuando se corrigen en la app modular, se agregan a FIXED_IN_APP y el proyecto "app" debe pasar.
  */
+// Bugs ya corregidos en la versión modular (proyecto "app"). En "legacy" siguen presentes.
+const FIXED_IN_APP = new Set([1]);
 // KNOWN_BUGS_RAW=1 desactiva test.fail() para ver el error real.
-const fixedInApp = (projectName: string) =>
-  process.env.KNOWN_BUGS_RAW === '1' || (projectName === 'app' && process.env.BUGS_FIXED === '1');
+const stillBroken = (projectName: string, bug: number) =>
+  process.env.KNOWN_BUGS_RAW !== '1' && !(projectName === 'app' && FIXED_IN_APP.has(bug));
 
 test('#1 no se puede bajar el total por debajo de lo ya pagado', async ({ app, page }, info) => {
-  test.fail(!fixedInApp(info.project.name), 'QA #1: sobrepago silencioso');
+  test.fail(stillBroken(info.project.name, 1), 'QA #1: sobrepago silencioso');
   await app.login();
   await app.openMesa('7', 2);
   await app.addBySearch('margarita');
@@ -26,13 +28,18 @@ test('#1 no se puede bajar el total por debajo de lo ya pagado', async ({ app, p
     .click()
     .catch(() => {});
   await page.locator('[data-act="cxi"]').first().click();
-  await page.getByRole('button', { name: 'Cancelar producto' }).click();
+  // el legacy abre el modal de motivo; la versión corregida bloquea antes con un aviso
+  await page
+    .getByRole('button', { name: 'Cancelar producto' })
+    .click({ timeout: 1500 })
+    .catch(() => {});
   // esperado: se bloquea y el total sigue siendo $22.980
   expect(await app.panelTotal()).toBe('$22.980');
+  await expect(app.toast()).toContainText('Ya se cobró');
 });
 
 test('#2 cancelar un producto enviado se refleja en cocina', async ({ app, page }, info) => {
-  test.fail(!fixedInApp(info.project.name), 'QA #2: KDS no se entera');
+  test.fail(stillBroken(info.project.name, 2), 'QA #2: KDS no se entera');
   await app.login();
   await app.newMostradorOrder();
   await app.addBySearch('margarita');

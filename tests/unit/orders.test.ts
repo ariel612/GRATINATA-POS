@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { S } from '../../src/core/state';
 import {
+  belowPaid,
   disc,
   extGroups,
   extSum,
@@ -112,5 +113,25 @@ describe('estado y ubicación', () => {
     ];
     expect(extGroups(1).map((g) => g.name)).toEqual(['Ingredientes']);
     expect(extGroups(99)).toEqual([]);
+  });
+});
+
+describe('QA #1: no bajar el total por debajo de lo ya pagado', () => {
+  const paid = order({
+    items: { a: item({ price: 10990, qty: 2 }), b: item({ price: 1000 }) },
+    parts: { p1: { ts: 1, amount: 11490, tip: 0, pays: [], change: 0, kind: 'eq', by: 'A', desc: '' } },
+  });
+  it('cancelar un ítem que deja el total bajo lo pagado queda bloqueado', () => {
+    const next = { ...paid, items: { ...paid.items, a: { ...paid.items.a, canceled: true } } };
+    expect(belowPaid(paid, next)).toBe(true);
+  });
+  it('un descuento que deja el total bajo lo pagado queda bloqueado', () => {
+    expect(belowPaid(paid, { ...paid, disc: 100 })).toBe(true);
+    expect(belowPaid(paid, { ...paid, disc: 50 })).toBe(false); // queda justo en lo pagado
+    expect(belowPaid(paid, { ...paid, disc: 10 })).toBe(false);
+  });
+  it('sin pagos parciales no bloquea nada', () => {
+    const o = order({ items: { a: item() } });
+    expect(belowPaid(o, { ...o, items: {} })).toBe(false);
   });
 });

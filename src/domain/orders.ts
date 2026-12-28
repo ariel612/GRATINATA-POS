@@ -39,6 +39,11 @@ export const partsOf = (o: Order): PartK[] =>
 export const paidSum = (o: Order): number => partsOf(o).reduce((a, p) => a + p.amount, 0);
 /** Saldo por cobrar (nunca negativo). */
 export const remaining = (o: Order): number => Math.max(0, total(o) - paidSum(o));
+/**
+ * true si la orden, tras un cambio (`next`), quedaría con un total menor a lo ya cobrado en
+ * pagos parciales. Ese cambio se bloquea: si no, el sobrepago desaparece del cierre de caja (QA #1).
+ */
+export const belowPaid = (o: Order, next: Order): boolean => total(next) < paidSum(o);
 export const ordersArr = (): OrderK[] => Object.entries(S.orders).map(([k, o]) => ({ ...o, k }));
 export const mesaLabel = (id: string | null | undefined): string => S.cfg.tables.find((t) => t.id === id)?.label || '?';
 export const mesaOrders = (id: string): OrderK[] =>
