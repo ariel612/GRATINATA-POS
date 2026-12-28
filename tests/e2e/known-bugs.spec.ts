@@ -1,11 +1,11 @@
-import { test, expect } from './fixtures';
+import { TEST_PIN, test, expect } from './fixtures';
 
 /**
  * Bugs del reporte QA (docs/QA-REPORT.md). En el legacy fallan → test.fail().
  * Cuando se corrigen en la app modular, se agregan a FIXED_IN_APP y el proyecto "app" debe pasar.
  */
 // Bugs ya corregidos en la versión modular (proyecto "app"). En "legacy" siguen presentes.
-const FIXED_IN_APP = new Set([1, 2]);
+const FIXED_IN_APP = new Set([1, 2, 3]);
 // KNOWN_BUGS_RAW=1 desactiva test.fail() para ver el error real.
 const stillBroken = (projectName: string, bug: number) =>
   process.env.KNOWN_BUGS_RAW !== '1' && !(projectName === 'app' && FIXED_IN_APP.has(bug));
@@ -48,4 +48,16 @@ test('#2 cancelar un producto enviado se refleja en cocina', async ({ app, page 
   await page.getByRole('button', { name: 'Cancelar producto' }).click();
   await app.goto('cocina');
   await expect(page.locator('.L')).toContainText(/CANCELADO|ANULADO/i, { timeout: 3000 });
+});
+
+test('#3 no se puede crear un usuario con un PIN que ya existe', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 3), 'QA #3: PIN duplicado');
+  await app.login();
+  await app.goto('usuarios', 'lista');
+  await page.click('[data-act="adduser"]');
+  await app.modal().locator('[name="n"]').fill('QA Duplicado');
+  await app.modal().locator('[name="p"]').fill(TEST_PIN);
+  await app.modal().getByRole('button', { name: 'Crear', exact: true }).click();
+  await expect(app.toast()).toContainText('Ese PIN ya lo usa', { timeout: 3000 });
+  await expect(page.locator('.L')).not.toContainText('QA Duplicado');
 });

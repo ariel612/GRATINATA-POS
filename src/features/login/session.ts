@@ -1,6 +1,6 @@
 import { S } from '../../core/state';
 import { toast } from '../../core/toast';
-import { sha } from '../../core/utils';
+import { pinOwner } from '../../domain/users';
 import { modsFor, subsFor } from '../../domain/permissions';
 import { dropDraft } from '../../ui/drafts';
 import { render } from '../../ui/render';
@@ -17,13 +17,7 @@ export function logout() {
 }
 export async function tryPin() {
   const pin = S.pin;
-  let found = null;
-  for (const u of S.cfg.users) {
-    if ((await sha(pin + ':' + u.id)) === u.h) {
-      found = u;
-      break;
-    }
-  }
+  const found = await pinOwner(S.cfg.users, pin);
   S.pin = '';
   if (found) {
     S.user = { id: found.id, name: found.name, role: found.role };

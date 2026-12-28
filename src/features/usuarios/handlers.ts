@@ -1,3 +1,4 @@
+import { pinOwner } from '../../domain/users';
 import { S, me } from '../../core/state';
 import { toast } from '../../core/toast';
 import type { Role } from '../../core/types';
@@ -31,6 +32,8 @@ export const handlers: Handlers = {
     );
     if (!r) return;
     if (!r.n.trim() || !/^\d{4}$/.test(r.p)) return toast('Nombre y PIN de 4 dígitos');
+    const dup = await pinOwner(S.cfg.users, r.p);
+    if (dup) return toast('Ese PIN ya lo usa ' + dup.name + ': elige otro');
     const id = 'u' + Date.now().toString(36);
     S.cfg.users = [...S.cfg.users, { id, name: r.n.trim(), role: r.r as Role, h: await sha(r.p + ':' + id) }];
     if (saveUsers()) render();
@@ -41,6 +44,8 @@ export const handlers: Handlers = {
     const r = await ask('Nuevo PIN de ' + u.name, [{ id: 'p', label: 'PIN (4 dígitos)', pin: true }], 'Guardar');
     if (!r) return;
     if (!/^\d{4}$/.test(r.p)) return toast('El PIN debe tener 4 dígitos');
+    const dup = await pinOwner(S.cfg.users, r.p, u.id);
+    if (dup) return toast('Ese PIN ya lo usa ' + dup.name + ': elige otro');
     u.h = await sha(r.p + ':' + u.id);
     if (saveUsers()) toast('PIN actualizado');
   },
