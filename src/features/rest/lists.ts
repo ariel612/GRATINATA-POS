@@ -3,8 +3,12 @@ import { dtStr, esc, money } from '../../core/utils';
 import { addr, riderName } from '../../domain/customers';
 import { open, ordersArr, total } from '../../domain/orders';
 import { stCls, stPill } from '../../ui/format';
+import type { OrderK } from '../../core/types';
 
-export function orderRows(list, cols) {
+/** Columna de tabla: [título, celda HTML, clase css opcional ('hm' = oculta en móvil, 'amt' = monto)]. */
+export type Col = [title: string, cell: (o: OrderK) => string, cls?: string];
+
+export function orderRows(list: OrderK[], cols: Col[]): string {
   if (!list.length) return `<tr><td class="no" colspan="${cols.length}">No hay pedidos</td></tr>`;
   return list
     .map(
@@ -13,14 +17,14 @@ export function orderRows(list, cols) {
     )
     .join('');
 }
-export function mostradorHTML() {
+export function mostradorHTML(): string {
   const os = ordersArr().filter((o) => o.type === 'mostrador');
   const cur = os.filter(open).sort((a, b) => b.ts - a.ts),
     cl = os
       .filter((o) => !open(o))
       .sort((a, b) => (b.closedTs || b.ts) - (a.closedTs || a.ts))
       .slice(0, 5);
-  const cols = [
+  const cols: Col[] = [
     ['ID', (o) => esc(o.num)],
     ['Hora Inicio', (o) => dtStr(o.ts), 'hm'],
     ['Estado', stPill],
@@ -32,7 +36,7 @@ export function mostradorHTML() {
  <div class="sec"><h4>En curso</h4><table class="t">${th}<tbody>${orderRows(cur, cols)}</tbody></table>
  <h4>Cerradas (últimas 5)</h4><table class="t">${th}<tbody>${orderRows(cl, cols)}</tbody></table></div>`;
 }
-export function deliveryHTML() {
+export function deliveryHTML(): string {
   const os = ordersArr().filter((o) => o.type === 'delivery' && !o.void);
   const prep = os.filter((o) => o.dstatus === 'prep').sort((a, b) => a.ts - b.ts),
     env = os.filter((o) => o.dstatus === 'enviado').sort((a, b) => a.ts - b.ts),
@@ -40,7 +44,7 @@ export function deliveryHTML() {
       .filter((o) => o.dstatus === 'entregado')
       .sort((a, b) => b.ts - a.ts)
       .slice(0, 10);
-  const cols = [
+  const cols: Col[] = [
     ['ID', (o) => esc(o.num)],
     ['Hora Inicio', (o) => dtStr(o.ts), 'hm'],
     [

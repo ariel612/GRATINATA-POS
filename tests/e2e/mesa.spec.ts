@@ -36,7 +36,11 @@ test.describe('mesas', () => {
     await expect(app.modal()).toContainText('$1.149');
     await expect(app.modal()).toContainText('$12.639');
     await page.click('[data-act="cpok"]');
-    await page.locator('#modal [data-x="c"]').first().click().catch(() => {});
+    await page
+      .locator('#modal [data-x="c"]')
+      .first()
+      .click()
+      .catch(() => {});
     await expect(app.panel()).toContainText('Pago parcial 1 (parte igual)');
     await expect(app.panel()).toContainText(/Restante:\s*\$11\.490/);
 

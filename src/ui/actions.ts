@@ -1,8 +1,10 @@
 import { fb } from '../data/firebase';
-import { RT } from '../core/runtime';
 import { S, me } from '../core/state';
 import { toast } from '../core/toast';
-import { $, arr, dayStr, esc, money, sha, withTO } from '../core/utils';
+import { $, arr, dayStr, errMsg, esc, money, sha, withTO } from '../core/utils';
+import type { El } from '../core/utils';
+import type { Dict, MenuItem, Order, OrderType, Role } from '../core/types';
+import type { AskField } from './modal';
 import { DB, writeErr } from '../data/db';
 import { phoneWA, zoneName } from '../domain/customers';
 import { mesaOrder, oItems, open, total } from '../domain/orders';
@@ -27,9 +29,16 @@ import { ask, closeModal, confirmBox } from './modal';
 import { kitchenHTML, printTicket, receiptHTML } from './print';
 import { render, renderList, renderPanel } from './render';
 
-export async function act(a, d, el) {
-  const k = S.sel && S.sel.k;
-  const o = k && S.orders[k];
+/**
+ * Atributos data-* del elemento clicado. Los botones los genera el propio render,
+ * así que cada acción puede contar con los atributos que su plantilla escribe.
+ */
+export type ActData = Record<string, string>;
+
+/** Despacha una acción `data-act` (clics en toda la app). */
+export async function act(a: string, d: ActData, el?: El): Promise<void> {
+  const k = S.sel?.k;
+  const o = k ? S.orders[k] : undefined;
   switch (a) {
     case 'pin': {
       const v = d.v;
@@ -60,11 +69,11 @@ export async function act(a, d, el) {
       render();
       break;
     case 'newo':
-      S.sel = { kind: 'new', type: d.v };
+      S.sel = { kind: 'new', type: d.v as OrderType };
       render();
       setTimeout(() => {
         const i = $('#R input[name=name]');
-        i && i.focus();
+        i?.focus();
       }, 30);
       break;
     case 'reload':
@@ -75,7 +84,7 @@ export async function act(a, d, el) {
       render();
       break;
     case 'cancelnew':
-      if (S.sel) dropDraft(S.sel.type);
+      if (S.sel?.type) dropDraft(S.sel.type);
       S.sel = null;
       render();
       break;
@@ -129,15 +138,15 @@ export async function act(a, d, el) {
       break;
     case 'ccont': {
       const list = Object.entries(C.pick)
-        .map(([id, qty]) => ({ m: S.cfg.menu.find((x) => x.id == id), qty }))
-        .filter((x) => x.m);
+        .map(([id, qty]) => ({ m: S.cfg.menu.find((x) => String(x.id) === id), qty }))
+        .filter((x): x is { m: MenuItem; qty: number } => !!x.m);
       closeModal();
       if (k) addItems(k, list);
       break;
     }
     case 'fav':
     case 'sug': {
-      const m = S.cfg.menu.find((x) => x.id == d.id);
+      const m = S.cfg.menu.find((x) => String(x.id) === d.id);
       if (m && k) {
         addItems(k, [{ m, qty: 1 }]);
         if (a === 'sug') {
@@ -146,7 +155,10 @@ export async function act(a, d, el) {
             i.value = '';
             i.focus();
           }
-          $('#sugg') && ($('#sugg').style.display = 'none');
+          {
+            const sg = $<HTMLElement>('#sugg');
+            if (sg) sg.style.display = 'none';
+          }
         }
       }
       break;
@@ -236,7 +248,7 @@ export async function act(a, d, el) {
       if (k) sendComanda(k);
       break;
     case 'pagando':
-      if (!o) break;
+      if (!o || !k) break;
       {
         const ns = o.status === 'pagando' ? 'en_curso' : 'pagando';
         DB.multi({ ['orders/' + k + '/status']: ns }).catch(writeErr);
@@ -253,7 +265,7 @@ export async function act(a, d, el) {
     case 'editinfo': {
       if (!o) break;
       const c = o.client || {};
-      const f =
+      const f: AskField[] =
         o.type === 'mesa'
           ? [
               { id: 'people', label: 'Personas', type: 'number', value: o.people || 1, num: true },
@@ -274,9 +286,12 @@ export async function act(a, d, el) {
                       type: 'select',
                       value: (arr(S.cfg.zones).find((z) => z.name === o.zone) || {}).id || '__manual',
                       options: [
-                        ...arr(S.cfg.zones).map((z) => [z.id, z.name + ' · ' + (z.fee ? money(z.fee) : 'Gratis')]),
+                        ...arr(S.cfg.zones).map((z): [string, string] => [
+                          z.id,
+                          z.name + ' · ' + (z.fee ? money(z.fee) : 'Gratis'),
+                        ]),
                         ['__manual', 'Otro monto (usar el valor de abajo)'],
-                      ],
+                      ] as [string, string][],
                     },
                     { id: 'fee', label: 'Costo de envío (si es otro monto)', value: o.fee || '', num: true },
                   ]
@@ -285,7 +300,7 @@ export async function act(a, d, el) {
             ];
       const r = await ask('Editar pedido', f, 'Guardar');
       if (!r) break;
-      const w = { ['orders/' + k + '/note']: r.note || '' };
+      const w: Dict<unknown> = { ['orders/' + k + '/note']: r.note || '' };
       if (o.type === 'mesa') w['orders/' + k + '/people'] = Math.max(1, +r.people || 1);
       else {
         const { note, fee, zone, ...cl } = r;
@@ -324,7 +339,7 @@ export async function act(a, d, el) {
       openSplit();
       break;
     case 'paidnow':
-      if (k) {
+      if (k && o) {
         openClose(k);
         P.m = 'Transferencia';
         P.tipMode = '0';
@@ -336,7 +351,7 @@ export async function act(a, d, el) {
       if (!o) break;
       const r = arr(S.cfg.riders).find((x) => x.id === o.rider);
       if (!r) break;
-      openWA(r.phone, waText(o));
+      openWA(r.phone || '', waText(o));
       if (o.dstatus === 'prep') {
         DB.multi({ ['orders/' + k + '/dstatus']: 'enviado', ['orders/' + k + '/sentTs']: Date.now() }).catch(writeErr);
         toast('Pedido marcado como Enviado');
@@ -351,6 +366,7 @@ export async function act(a, d, el) {
       break;
     case 'edrider': {
       const rd = arr(S.cfg.riders).find((x) => x.id === d.id);
+      if (!rd) break;
       const r = await ask(
         'Editar repartidor',
         [
@@ -369,6 +385,7 @@ export async function act(a, d, el) {
     }
     case 'delrider': {
       const rd = arr(S.cfg.riders).find((x) => x.id === d.id);
+      if (!rd) break;
       if (await confirmBox('¿Eliminar a <b>' + esc(rd.name) + '</b>?', 'Eliminar', true)) {
         S.cfg.riders = arr(S.cfg.riders).filter((x) => x.id !== d.id);
         saveCfg('riders');
@@ -479,7 +496,7 @@ export async function act(a, d, el) {
       saveExtras();
       break;
     case 'spm':
-      SP.mode = d.v;
+      SP.mode = d.v as 'items' | 'eq';
       renderSplit();
       break;
     case 'spq': {
@@ -524,7 +541,7 @@ export async function act(a, d, el) {
       renderClose();
       if (d.v === 'otro') {
         const i = $('#tipv');
-        i && i.focus();
+        i?.focus();
       }
       break;
     case 'dst':
@@ -557,7 +574,7 @@ export async function act(a, d, el) {
       render();
       break;
     case 'vprint': {
-      const vo = S.orders[S.vsel];
+      const vo = S.vsel ? S.orders[S.vsel] : undefined;
       if (vo) printTicket(receiptHTML(vo, open(vo)));
       break;
     }
@@ -597,7 +614,7 @@ export async function act(a, d, el) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       } catch (e) {
-        toast('No se pudo descargar: ' + (e.code || e.message), 5000);
+        toast('No se pudo descargar: ' + errMsg(e), 5000);
       }
       break;
     }
@@ -608,20 +625,21 @@ export async function act(a, d, el) {
     case 'hcsv': {
       try {
         const v = await DB.get('closing_orders/' + d.k);
-        download('cierre_' + d.k + '.csv', csvOf(Object.values(v || {}).sort((a, b) => a.ts - b.ts)));
+        const list = Object.values((v || {}) as Dict<Order>).sort((a, b) => a.ts - b.ts);
+        download('cierre_' + d.k + '.csv', csvOf(list));
       } catch (e) {
-        toast('No se pudo leer: ' + (e.code || e.message));
+        toast('No se pudo leer: ' + errMsg(e));
       }
       break;
     }
     case 'hretry':
-      hLoad(H.year);
+      if (H.year) hLoad(H.year);
       break;
     case 'hsel2':
       H.sel = +d.v;
       renderPanel();
       document.querySelectorAll('#L tr.sel').forEach((x) => x.classList.remove('sel'));
-      el.classList.add('sel');
+      el?.classList.add('sel');
       break;
     case 'hdesel':
       H.sel = null;
@@ -632,7 +650,7 @@ export async function act(a, d, el) {
       render();
       break;
     case 'hcsvf': {
-      const q = (s) => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+      const q = (s: unknown) => '"' + String(s ?? '').replace(/"/g, '""') + '"';
       download(
         'fudo_' + H.from + '_' + H.to + '.csv',
         '\ufeff' +
@@ -679,7 +697,7 @@ export async function act(a, d, el) {
             label: 'Categoría',
             type: 'select',
             value: S.pcat || cats[0],
-            options: [...cats.map((c) => [c, c]), ['__new', '+ Nueva categoría…']],
+            options: [...cats.map((c): [string, string] => [c, c]), ['__new', '+ Nueva categoría…']],
           },
           { id: 'nc', label: 'Nueva categoría (si corresponde)' },
           { id: 'p', label: 'Precio', num: true },
@@ -707,9 +725,9 @@ export async function act(a, d, el) {
       break;
     }
     case 'delprod': {
-      const m = S.cfg.menu.find((x) => x.id == d.id);
+      const m = S.cfg.menu.find((x) => String(x.id) === d.id);
       if (m && (await confirmBox('¿Eliminar <b>' + esc(m.name) + '</b>?', 'Eliminar', true))) {
-        S.cfg.menu = S.cfg.menu.filter((x) => x.id != d.id);
+        S.cfg.menu = S.cfg.menu.filter((x) => String(x.id) !== d.id);
         saveMenu();
         render();
       }
@@ -738,12 +756,13 @@ export async function act(a, d, el) {
       if (!r) break;
       if (!r.n.trim() || !/^\d{4}$/.test(r.p)) return toast('Nombre y PIN de 4 dígitos');
       const id = 'u' + Date.now().toString(36);
-      S.cfg.users = [...S.cfg.users, { id, name: r.n.trim(), role: r.r, h: await sha(r.p + ':' + id) }];
+      S.cfg.users = [...S.cfg.users, { id, name: r.n.trim(), role: r.r as Role, h: await sha(r.p + ':' + id) }];
       if (saveUsers()) render();
       break;
     }
     case 'userpin': {
       const u = S.cfg.users.find((x) => x.id === d.id);
+      if (!u) break;
       const r = await ask('Nuevo PIN de ' + u.name, [{ id: 'p', label: 'PIN (4 dígitos)', pin: true }], 'Guardar');
       if (!r) break;
       if (!/^\d{4}$/.test(r.p)) return toast('El PIN debe tener 4 dígitos');
@@ -753,6 +772,7 @@ export async function act(a, d, el) {
     }
     case 'deluser': {
       const u = S.cfg.users.find((x) => x.id === d.id);
+      if (!u) break;
       if (u.id === me().id) return toast('No puedes eliminarte a ti mismo');
       if (await confirmBox('¿Eliminar a <b>' + esc(u.name) + '</b>?', 'Eliminar', true)) {
         S.cfg.users = S.cfg.users.filter((x) => x.id !== u.id);
@@ -762,11 +782,14 @@ export async function act(a, d, el) {
     }
   }
 }
-export async function submitForm(f) {
-  const d = Object.fromEntries(new FormData(f));
+/** Envío de formularios de la app (abrir mesa, nuevo pedido). */
+export async function submitForm(f: HTMLFormElement): Promise<void> {
+  const d = Object.fromEntries(new FormData(f)) as Record<string, string>;
   if (f.dataset.form === 'opentable') {
-    const id = S.sel.mesa;
-    if (mesaOrder(id)) return selOrder(mesaOrder(id).k);
+    const id = S.sel?.mesa;
+    if (!id) return;
+    const mo = mesaOrder(id);
+    if (mo) return selOrder(mo.k);
     const k = await createOrder('mesa', { mesa: id, people: Math.max(1, +d.people || 1), note: d.note || '' });
     if (k) {
       S.sel = { kind: 'order', k, mesa: id };
@@ -774,7 +797,7 @@ export async function submitForm(f) {
     }
   }
   if (f.dataset.form === 'new') {
-    const t = f.dataset.type;
+    const t = f.dataset.type as OrderType;
     const client = { name: d.name.trim(), phone: d.phone.trim() };
     if (t === 'delivery')
       Object.assign(client, {
@@ -801,7 +824,7 @@ export async function submitForm(f) {
       render();
       setTimeout(() => {
         const i = $('#ps');
-        i && i.focus();
+        i?.focus();
       }, 30);
     }
   }

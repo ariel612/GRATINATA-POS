@@ -2,14 +2,15 @@ import { S } from '../../core/state';
 import { esc, money } from '../../core/utils';
 import { modal } from '../../ui/modal';
 
-export const C = { cat: null, pick: {} };
-export function openCatalog() {
+/** Estado del modal de catálogo: categoría visible y cantidades elegidas por id de producto. */
+export const C = { cat: null as string | null, pick: {} as Record<string, number> };
+export function openCatalog(): void {
   const cats = [...new Set(S.cfg.menu.map((m) => m.cat))];
   C.cat = C.cat && cats.includes(C.cat) ? C.cat : cats[0];
   C.pick = {};
   renderCatalog();
 }
-export function renderCatalog() {
+export function renderCatalog(): void {
   const cats = [...new Set(S.cfg.menu.map((m) => m.cat))];
   const n = Object.values(C.pick).reduce((a, b) => a + b, 0);
   modal(

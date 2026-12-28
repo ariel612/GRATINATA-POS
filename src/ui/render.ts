@@ -77,7 +77,7 @@ export function safeBody() {
     return bodyHTML();
   } catch (e) {
     console.error(e);
-    return `<div class="L"><div class="pg"><div class="card">No se pudo mostrar esta pantalla (${esc(e.message)}). <button class="btn sm" data-act="reload">Recargar</button></div></div></div>`;
+    return `<div class="L"><div class="pg"><div class="card">No se pudo mostrar esta pantalla (${esc((e as Error).message)}). <button class="btn sm" data-act="reload">Recargar</button></div></div></div>`;
   }
 }
 export function bodyHTML() {

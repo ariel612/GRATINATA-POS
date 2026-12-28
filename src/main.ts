@@ -16,7 +16,9 @@ import { initFirebase } from './data/firebase';
 import { DEF_MODS } from './config/menu';
 import { S, V7ST, me } from './core/state';
 import { toast } from './core/toast';
-import { $, arr, esc, money, withTO } from './core/utils';
+import { $, arr, esc, money } from './core/utils';
+import type { Filters } from './core/state';
+import type { Cfg, Customer, Dict, ModGroup, Order, Role, Ticket } from './core/types';
 import { DB, trySeed, writeErr } from './data/db';
 import { L } from './data/local';
 import { OFF, flush } from './data/offline';
@@ -33,6 +35,7 @@ import { prodRows, saveCfg, saveMenu } from './features/productos/productos';
 import { SP, renderSplit } from './features/split/split';
 import { saveUsers } from './features/usuarios/usuarios';
 import { act, submitForm } from './ui/actions';
+import type { ActData } from './ui/actions';
 import { closeModal } from './ui/modal';
 import { render, softRender } from './ui/render';
 
@@ -47,13 +50,19 @@ try {
       riders: arr(c.riders),
       zones: c.zones ? arr(c.zones) : DEF_ZONES,
     };
-} catch (e) {}
+} catch {
+  /* sin efecto: se ignora */
+}
 try {
   S.user = JSON.parse(localStorage.gpos_user || 'null');
-} catch (e) {}
+} catch {
+  /* sin efecto: se ignora */
+}
 try {
   L.root = JSON.parse(localStorage.gpos7 || '{}');
-} catch (e) {}
+} catch {
+  /* sin efecto: se ignora */
+}
 await initFirebase();
 if (RT.FB)
   fb().D.onValue(fb().D.ref(fb().db, '.info/connected'), (s) => {
@@ -66,7 +75,8 @@ if (RT.FB)
           S.authErr = '';
           flush();
         } catch (e) {
-          S.authErr = e.code || e.message;
+          const x = e as { code?: string; message?: string };
+          S.authErr = x.code || x.message || 'error';
           render();
         }
       })();
@@ -80,20 +90,22 @@ if (RT.FB)
       }, 5000);
     setTimeout(render, 0);
   });
-DB.listen(CFG, (v) => {
+DB.listen(CFG, (v: Partial<Cfg> | null) => {
   if (v && v.menu && v.users && v.tables) {
     S.cfg = {
       menu: arr(v.menu),
       users: arr(v.users),
       tables: arr(v.tables),
-      mods: v.mods ? arr(v.mods).map((g) => ({ ...g, cats: arr(g.cats), items: arr(g.items) })) : DEF_MODS,
+      mods: v.mods ? arr<ModGroup>(v.mods).map((g) => ({ ...g, cats: arr(g.cats), items: arr(g.items) })) : DEF_MODS,
       riders: arr(v.riders),
       zones: v.zones ? arr(v.zones) : DEF_ZONES,
     };
     S.loaded = true;
     try {
       localStorage.gpos7_cfg = JSON.stringify(S.cfg);
-    } catch (e) {}
+    } catch {
+      /* sin efecto: se ignora */
+    }
     if (S.user) {
       const u = S.cfg.users.find((x) => x.id === me().id);
       if (!u) logout();
@@ -109,16 +121,16 @@ DB.listen(CFG, (v) => {
   softRender();
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn(e));
-DB.listen('orders', (v) => {
+DB.listen('orders', (v: Dict<Order> | null) => {
   S.orders = Object.fromEntries(
     Object.entries(v || {}).filter(([, o]) => o && o.type && o.ts && V7ST.includes(o.status)),
   );
   softRender();
 });
-DB.listen('customers', (v) => {
+DB.listen('customers', (v: Dict<Customer> | null) => {
   S.customers = v || {};
 });
-DB.listen('tickets', (v) => {
+DB.listen('tickets', (v: Dict<Ticket> | null) => {
   S.tickets = v || {};
   const n = Object.keys(S.tickets).length;
   if (RT.lastT >= 0 && n > RT.lastT && S.user && S.mod === 'cocina') beep();
@@ -137,12 +149,12 @@ document.addEventListener('focusout', () => {
 });
 document.addEventListener('pointerdown', (e) => {
   if (!S.edit) return;
-  const t = (e.target as El).closest('.tb');
+  const t = (e.target as El).closest<HTMLElement>('.tb');
   if (!t) return;
   const r = t.getBoundingClientRect();
   RT.drag = {
     el: t,
-    id: t.dataset.tid,
+    id: t.dataset.tid || '',
     dx: e.clientX - r.left,
     dy: e.clientY - r.top,
     moved: false,
@@ -151,7 +163,9 @@ document.addEventListener('pointerdown', (e) => {
   };
   try {
     t.setPointerCapture(e.pointerId);
-  } catch (_) {}
+  } catch {
+    /* sin efecto: se ignora */
+  }
   e.preventDefault();
 });
 document.addEventListener('pointermove', (e) => {
@@ -171,8 +185,8 @@ document.addEventListener('pointerup', () => {
   if (d.moved) {
     const t = S.cfg.tables.find((t) => t.id === d.id);
     if (t && canEdit()) {
-      t.x = d.x;
-      t.y = d.y;
+      t.x = d.x ?? t.x;
+      t.y = d.y ?? t.y;
       saveTables();
     }
   } else editTable(d.id);
@@ -185,14 +199,14 @@ document.addEventListener('click', (e) => {
       return;
     }
   }
-  const b = (e.target as El).closest('[data-act]');
+  const b = (e.target as El).closest<El>('[data-act]');
   if (!b || (b.tagName === 'INPUT' && b.type !== 'checkbox')) return;
   if (b.closest('.tb') && S.edit) return;
   e.stopPropagation();
-  act(b.dataset.act, b.dataset, b);
+  act(b.dataset.act || '', b.dataset as ActData, b);
 });
 document.addEventListener('submit', async (e) => {
-  const f = e.target as El;
+  const f = e.target as HTMLFormElement;
   if (!f.dataset.form) return;
   e.preventDefault();
   if (RT.saving) return;
@@ -206,7 +220,7 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target as El;
   if (t.dataset.f !== undefined) {
-    S.f[t.dataset.f] = t.value;
+    S.f[t.dataset.f as keyof Filters] = t.value;
     render();
   }
   if (t.name === 'wamode') {
@@ -214,7 +228,7 @@ document.addEventListener('change', (e) => {
     toast('Guardado en este equipo', 1200);
   }
   if (t.dataset.zsel) {
-    const f = t.form;
+    const f = t.form!;
     const z = arr(S.cfg.zones).find((x) => x.id === t.value);
     if (z && f.fee) f.fee.value = z.fee;
     else if (t.value === '__manual' && f.fee) {
@@ -223,7 +237,7 @@ document.addEventListener('change', (e) => {
     }
   }
   if (t.dataset.zf) {
-    const z = arr(S.cfg.zones)[+t.dataset.i];
+    const z = arr(S.cfg.zones)[Number(t.dataset.i)];
     if (!z) return;
     if (t.dataset.zf === 'fee') {
       const p = Math.round(+t.value.replace(/\D/g, ''));
@@ -249,8 +263,8 @@ document.addEventListener('change', (e) => {
     DB.multi({ ['orders/' + k + '/rider']: t.value || null }).catch(writeErr);
   }
   if (t.dataset.mf) {
-    const g = S.cfg.mods[+t.dataset.g],
-      e = g && arr(g.items)[+t.dataset.e];
+    const g = S.cfg.mods[Number(t.dataset.g)],
+      e = g && arr(g.items)[Number(t.dataset.e)];
     if (!e) return;
     if (t.dataset.mf === 'p') {
       const p = Math.round(+t.value.replace(/\D/g, ''));
@@ -264,24 +278,25 @@ document.addEventListener('change', (e) => {
     toast('Guardado', 900);
   }
   if (t.dataset.h !== undefined) {
-    H[t.dataset.h] = t.value;
+    const hk = t.dataset.h as 'from' | 'to' | 'type' | 'pay' | 'q';
+    H[hk] = t.value;
     H.lim = 200;
     render();
   }
   if (t.id === 'hy') hLoad(t.value);
   if (t.dataset.pf) {
-    const m = S.cfg.menu.find((x) => x.id == t.dataset.id);
+    const m = S.cfg.menu.find((x) => String(x.id) === t.dataset.id);
     if (!m) return;
     const k = t.dataset.pf;
     if (k === 'price') {
       const p = Math.round(+t.value);
       if (!(p >= 0)) {
-        t.value = m.price;
+        t.value = String(m.price);
         return;
       }
       m.price = p;
     } else if (k === 'fav' || k === 'out') m[k] = t.checked;
-    else {
+    else if (k === 'name' || k === 'cat') {
       if (!t.value.trim()) {
         t.value = m[k];
         return;
@@ -293,11 +308,13 @@ document.addEventListener('change', (e) => {
   }
   if (t.dataset.uf) {
     const u = S.cfg.users.find((x) => x.id === t.dataset.id);
+    if (!u) return;
     if (u.id === me().id && t.value !== 'admin') {
       t.value = 'admin';
-      return toast('No puedes quitarte el rol de administrador');
+      toast('No puedes quitarte el rol de administrador');
+      return;
     }
-    u.role = t.value;
+    u.role = t.value as Role;
     saveUsers();
   }
 });
@@ -352,10 +369,7 @@ document.addEventListener('input', (e) => {
       SP.t = setTimeout(() => {
         renderSplit();
         const i = $('#spn');
-        if (i) {
-          i.focus();
-          i.setSelectionRange && 0;
-        }
+        if (i) i.focus();
       }, 500);
     }
   } else if (t.dataset.feein) {
@@ -398,7 +412,7 @@ document.addEventListener('focusout', (e) => {
   const t = e.target as El;
   if (t.name === 'phone' && t.form && t.form.dataset.form === 'new' && t.form.dataset.type === 'delivery') {
     const k = custKey({ phone: t.value });
-    if (k && S.customers[k] && !t.form.name.value) fillCustomer(k);
+    if (k && S.customers[k] && !(t.form.elements.namedItem('name') as El).value) fillCustomer(k);
   }
 });
 document.addEventListener('keydown', (e) => {

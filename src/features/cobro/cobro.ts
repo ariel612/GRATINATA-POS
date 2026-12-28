@@ -8,19 +8,45 @@ import { finishPart } from '../split/split';
 import { closeModal, modal } from '../../ui/modal';
 import { partHTML, printTicket, receiptHTML } from '../../ui/print';
 import { render } from '../../ui/render';
+import type { Pay, Part, Writes } from '../../core/types';
 
-export const P = { pays: [], m: 'Efectivo', amt: '', k: null, part: null, tip: 0, tipMode: '10' };
-export const due = () => {
+/** Pago parcial en curso (cuenta dividida): monto fijo y, si es por ítems, qué se paga. */
+export interface PartReq {
+  kind: Part['kind'];
+  amount: number;
+  title: string;
+  desc: string;
+  pick?: { ik: string; q: number }[];
+}
+/** Estado del modal de cobro. `seen` = saldo al abrir: si cambia en otro equipo, no se cobra. */
+export const P = {
+  pays: [] as Pay[],
+  m: 'Efectivo',
+  amt: '',
+  k: '',
+  part: null as PartReq | null,
+  seen: 0,
+  tip: 0 as number | string,
+  tipMode: '10',
+  /** debounce del input de propina */
+  tt: undefined as ReturnType<typeof setTimeout> | undefined,
+};
+
+/** Lo que se cobra en este modal, sin propina. */
+export const due = (): number => {
   const o = S.orders[P.k];
   return P.part ? P.part.amount : remaining(o);
 };
-export const tipCalc = () =>
+export const tipCalc = (): number =>
   P.tipMode === '0' ? 0 : P.tipMode === '10' ? Math.round(due() * 0.1) : Math.max(0, Math.round(+P.tip || 0));
-export const dueT = () => due() + tipCalc();
-export function openClose(k, part = null) {
+export const dueT = (): number => due() + tipCalc();
+export function openClose(k: string, part: PartReq | null = null): void {
   const o = S.orders[k];
   if (!o) return;
-  if (!live(o).length) return toast('El pedido no tiene productos');
+  if (!live(o).length) {
+    toast('El pedido no tiene productos');
+    return;
+  }
   if (oItems(o).some((i) => !i.sent && !i.canceled)) sendComanda(k, true);
   P.pays = [];
   P.m = 'Efectivo';
@@ -32,7 +58,7 @@ export function openClose(k, part = null) {
   P.tip = 0;
   renderClose();
 }
-export function renderClose() {
+export function renderClose(): void {
   const o = S.orders[P.k];
   if (!o) return closeModal();
   const base = due(),
@@ -40,7 +66,6 @@ export function renderClose() {
     tot = base + tip;
   const paid = P.pays.reduce((a, p) => a + p.a, 0);
   const rest = Math.max(0, tot - paid);
-  const cash = P.pays.filter((p) => p.m === 'Efectivo').reduce((a, p) => a + p.a, 0);
   const change = Math.max(0, paid - tot);
   modal(
     P.part ? P.part.title : o.type === 'mesa' ? 'Cerrar mesa ' + mesaLabel(o.mesa) : 'Cerrar pedido #' + o.num,
@@ -81,41 +106,55 @@ export function renderClose() {
     `<button class="btn" data-x="c">Cancelar</button><button class="btn dk" data-act="cpok">${P.part ? 'Cobrar esta parte' : rest > 0 ? 'Cobrar ' + money(rest) + ' y cerrar' : 'Cerrar'}</button>`,
   );
 }
-export function addPay() {
+export function addPay(): void {
   const rest = Math.max(0, dueT() - P.pays.reduce((a, p) => a + p.a, 0));
   const a = Math.round(+String(P.amt).replace(/\D/g, '') || rest);
   if (!a) return;
-  if (P.m !== 'Efectivo' && a > rest) return toast('Con ' + P.m + ' no puede superar lo que falta');
+  if (P.m !== 'Efectivo' && a > rest) {
+    toast('Con ' + P.m + ' no puede superar lo que falta');
+    return;
+  }
   P.pays.push({ m: P.m, a });
   P.amt = '';
   renderClose();
 }
-export function finishClose() {
+export function finishClose(): void {
   const o = S.orders[P.k];
   if (!o || !open(o) || remaining(o) !== P.seen) {
     closeModal();
     render();
-    return toast('Esta cuenta cambió en otro equipo: revísala antes de cobrar', 6000);
+    toast('Esta cuenta cambió en otro equipo: revísala antes de cobrar', 6000);
+    return;
   }
   const tip = tipCalc();
   const tot = due() + tip;
   let paid = P.pays.reduce((a, p) => a + p.a, 0);
   if (paid < tot) {
     const a = Math.round(+String(P.amt).replace(/\D/g, '') || tot - paid);
-    if (P.m !== 'Efectivo' && a > tot - paid) return toast('Monto mayor a lo que falta');
+    if (P.m !== 'Efectivo' && a > tot - paid) {
+      toast('Monto mayor a lo que falta');
+      return;
+    }
     P.pays.push({ m: P.m, a });
     paid += a;
   }
-  if (paid < tot) return (renderClose(), toast('Falta ' + money(tot - paid)));
+  if (paid < tot) {
+    renderClose();
+    toast('Falta ' + money(tot - paid));
+    return;
+  }
   const pr = $('#pprint') ? $('#pprint').checked : true;
   const change = paid - tot;
   const ts = Date.now();
-  if (P.part) return finishPart(o, tot - tip, change, pr, tip);
+  if (P.part) {
+    finishPart(o, tot - tip, change, pr, tip);
+    return;
+  }
   const prev = partsOf(o);
   const allPays = [...prev.flatMap((p) => arr(p.pays)), ...P.pays];
   const allChange = prev.reduce((a, p) => a + (p.change || 0), 0) + change;
   const allTip = prev.reduce((a, p) => a + (p.tip || 0), 0) + tip;
-  const w = {
+  const w: Writes = {
     ['orders/' + P.k + '/status']: 'cerrada',
     ['orders/' + P.k + '/closedTs']: ts,
     ['orders/' + P.k + '/total']: total(o),

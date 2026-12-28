@@ -1,9 +1,11 @@
 import { arr, dtStr } from '../../core/utils';
 import { riderName } from '../../domain/customers';
 import { live, mesaLabel, total } from '../../domain/orders';
+import type { Order } from '../../core/types';
 
-export function csvOf(list) {
-  const q = (s) =>
+/** CSV de ventas (con BOM para Excel). Celdas que empiezan con = o @ se neutralizan (inyección de fórmulas). */
+export function csvOf(list: Order[]): string {
+  const q = (s: unknown) =>
     '"' +
     String(s ?? '')
       .replace(/^(?=[=@])/, "'")
@@ -50,7 +52,7 @@ export function csvOf(list) {
     ].join('\n')
   );
 }
-export function download(name, text) {
+export function download(name: string, text: string): void {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
   a.download = name;

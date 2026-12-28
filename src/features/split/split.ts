@@ -7,20 +7,34 @@ import { P, openClose } from '../cobro/cobro';
 import { closeModal, modal } from '../../ui/modal';
 import { partHTML, printTicket } from '../../ui/print';
 import { render, renderPanel } from '../../ui/render';
+import type { Item, Order, Part, Writes } from '../../core/types';
 
-export const SP = { mode: 'items', sel: {}, n: 2 };
-export function openSplit() {
-  const o = S.orders[S.sel.k];
+/** Clave del pedido seleccionado en el panel (dividir siempre se abre desde ahí). */
+const selK = (): string => S.sel?.k ?? '';
+
+/** Estado del modal dividir: por ítems (cantidades por ik) o en N partes iguales. */
+export const SP = {
+  mode: 'items' as 'items' | 'eq',
+  sel: {} as Record<string, number>,
+  n: 2,
+  /** debounce del input de N partes */
+  t: undefined as ReturnType<typeof setTimeout> | undefined,
+};
+export function openSplit(): void {
+  const o = S.orders[selK()];
   if (!o) return;
-  if (!live(o).length) return toast('El pedido no tiene productos');
+  if (!live(o).length) {
+    toast('El pedido no tiene productos');
+    return;
+  }
   if (!remaining(o)) return toast('No queda saldo');
   SP.mode = SP.mode || 'items';
   SP.sel = {};
   SP.n = o.splitN || o.people || 2;
   renderSplit();
 }
-export function renderSplit() {
-  const k = S.sel.k,
+export function renderSplit(): void {
+  const k = selK(),
     o = S.orders[k];
   if (!o) return closeModal();
   const free = live(o).filter((i) => !i.paid);
@@ -52,8 +66,8 @@ export function renderSplit() {
     `<button class="btn" data-x="c">Cerrar</button>${SP.mode === 'items' ? `<button class="btn dk" data-act="spgo" ${selSum ? '' : 'disabled'}>Cobrar ${money(selSum)}</button>` : `<button class="btn dk" data-act="spgo">Cobrar 1 parte</button>`}`,
   );
 }
-export function splitGo() {
-  const k = S.sel.k,
+export function splitGo(): void {
+  const k = selK(),
     o = S.orders[k];
   if (!o) return;
   const f = 1 - (o.disc || 0) / 100;
@@ -86,12 +100,13 @@ export function splitGo() {
     });
   }
 }
-export function finishPart(o, amount, change, pr, tip = 0) {
+/** Registra un pago parcial; si cubre el saldo, cierra la cuenta. */
+export function finishPart(o: Order, amount: number, change: number, pr: boolean, tip = 0): void {
   const k = P.k,
-    part = P.part,
+    part = P.part!,
     pk = DB.key('x'),
     ts = Date.now();
-  const rec = {
+  const rec: Part = {
     ts,
     amount,
     tip,
@@ -101,9 +116,9 @@ export function finishPart(o, amount, change, pr, tip = 0) {
     by: me().name,
     desc: part.desc ? part.desc.replace(/<br>/g, ' · ') : '',
   };
-  const w = { ['orders/' + k + '/parts/' + pk]: rec };
+  const w: Writes = { ['orders/' + k + '/parts/' + pk]: rec };
   if (part.kind === 'items')
-    for (const p of part.pick) {
+    for (const p of part.pick || []) {
       const it = o.items[p.ik];
       if (!it) continue;
       if (p.q >= it.qty) {
@@ -111,7 +126,7 @@ export function finishPart(o, amount, change, pr, tip = 0) {
         it.paid = pk;
       } else {
         const nk = DB.key('x');
-        const ni = { ...it, qty: p.q, paid: pk, ts: it.ts + 0.0001 };
+        const ni: Item & { ik?: string } = { ...it, qty: p.q, paid: pk, ts: it.ts + 0.0001 };
         delete ni.ik;
         w['orders/' + k + '/items/' + p.ik + '/qty'] = it.qty - p.q;
         w['orders/' + k + '/items/' + nk] = ni;

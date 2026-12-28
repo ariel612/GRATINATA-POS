@@ -128,7 +128,10 @@ export class App {
 
   async openMesa(label: string, people: number) {
     await this.goto('rest', 'mesas');
-    await this.page.locator('[data-act="tbl"]', { hasText: new RegExp(`^${label}`) }).first().click();
+    await this.page
+      .locator('[data-act="tbl"]', { hasText: new RegExp(`^${label}`) })
+      .first()
+      .click();
     await this.page.fill('input[name="people"]', String(people));
     await this.page.getByRole('button', { name: 'Abrir mesa' }).click();
     await expect(this.panel()).toContainText(/adicionar/i);

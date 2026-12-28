@@ -7,12 +7,14 @@ import { oItems, open, whereOf } from '../../domain/orders';
 import { canEdit } from '../../domain/permissions';
 import { kitchenHTML, printTicket } from '../../ui/print';
 import { renderList, renderPanel } from '../../ui/render';
+import type { Item, MenuItem, Order, OrderType, Ticket, Writes } from '../../core/types';
 
-export async function createOrder(type, extra) {
+/** Crea un pedido y devuelve su clave (o null si no se puede editar todavía). */
+export async function createOrder(type: OrderType, extra?: Partial<Order>): Promise<string | null> {
   if (!canEdit()) return null;
   const k = DB.key('orders');
   const num = await nextNum();
-  const o = {
+  const o: Order = {
     num,
     ts: Date.now(),
     type,
@@ -29,10 +31,11 @@ export async function createOrder(type, extra) {
   S.orders[k] = o;
   return k;
 }
-export function addItems(k, list) {
+/** Agrega productos; si ya hay una línea igual sin enviar ni modificar, suma la cantidad. */
+export function addItems(k: string, list: { m: MenuItem; qty: number }[]): void {
   const o = S.orders[k];
   if (!o || !open(o)) return;
-  const w = {};
+  const w: Writes = {};
   list.forEach(({ m, qty }) => {
     const ex = oItems(o).find(
       (i) => i.pid === m.id && !i.sent && !i.canceled && !i.note && !arr(i.ext).length && !i.paid,
@@ -43,7 +46,7 @@ export function addItems(k, list) {
       o.items[ex.ik].qty = ex.qty;
     } else {
       const ik = DB.key('x');
-      const it = {
+      const it: Item = {
         pid: m.id,
         name: m.name,
         price: m.price,
@@ -65,14 +68,15 @@ export function addItems(k, list) {
   renderPanel();
   renderList();
 }
-export function sendComanda(k, print = true) {
+/** Envía a cocina los ítems no enviados (crea un ticket y lo imprime). */
+export function sendComanda(k: string, print = true): boolean {
   const o = S.orders[k];
-  if (!o) return;
+  if (!o) return false;
   const us = oItems(o).filter((i) => !i.sent && !i.canceled);
   if (!us.length) return false;
   const tk = DB.key('tickets');
   const ts = Date.now();
-  const t = {
+  const t: Ticket = {
     ok: k,
     num: o.num,
     where: whereOf(o),
@@ -83,7 +87,7 @@ export function sendComanda(k, print = true) {
     note: o.note || '',
     items: us.map((i) => ({ qty: i.qty, name: i.name, note: i.note || '', ext: arr(i.ext).map((e) => e.n) })),
   };
-  const w = { ['tickets/' + tk]: t };
+  const w: Writes = { ['tickets/' + tk]: t };
   us.forEach((i) => {
     w['orders/' + k + '/items/' + i.ik + '/sent'] = true;
     o.items[i.ik].sent = true;

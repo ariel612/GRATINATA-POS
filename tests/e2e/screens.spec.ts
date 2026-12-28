@@ -31,7 +31,13 @@ test.describe('capturas (legacy = referencia)', () => {
     await app.open();
     await expect(page).toHaveScreenshot('login.png');
   });
-  for (const [mod, sub] of [['rest', 'mostrador'], ['rest', 'mesas'], ['productos', 'lista'], ['usuarios', 'lista'], ['ventas', 'cierre']] as const) {
+  for (const [mod, sub] of [
+    ['rest', 'mostrador'],
+    ['rest', 'mesas'],
+    ['productos', 'lista'],
+    ['usuarios', 'lista'],
+    ['ventas', 'cierre'],
+  ] as const) {
     test(`${mod}-${sub}`, async ({ app, page }) => {
       await app.login();
       await app.goto(mod, sub);

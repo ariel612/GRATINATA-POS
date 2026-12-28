@@ -1,15 +1,15 @@
 import { DEF_TABLES, DEF_USERS, DEF_ZONES } from '../config/defaults';
 import { DEF_MODS, MENU } from '../config/menu';
 import { dayStr } from './utils';
-import type { Cfg, Dict, Order, OrderStatus, OrderType, SessionUser, Ticket } from './types';
+import type { Cfg, Customer, Dict, Order, OrderStatus, OrderType, SessionUser, Ticket } from './types';
 
 export type Selection =
   | { kind: 'order'; k: string; mesa?: string | null; type?: undefined }
   | { kind: 'opentable'; mesa: string; k?: undefined; type?: undefined }
   | { kind: 'new'; type: OrderType; k?: undefined; mesa?: undefined };
 
-export interface Closing {
-  k: string;
+/** Resumen guardado en closings/{k} al cerrar el día. */
+export interface ClosingSummary {
   ts: number;
   user: string;
   from: number;
@@ -22,8 +22,10 @@ export interface Closing {
   voids: number;
   byType: Dict<number>;
   byPay: Dict<number>;
-  top: [string, number, number][];
+  /** ranking de productos (top 30) */
+  top: { name: string; pid?: number; qty: number; amt: number }[];
 }
+export type Closing = ClosingSummary & { k: string };
 
 export interface Filters {
   from: string;
@@ -36,7 +38,7 @@ export interface Filters {
 }
 
 export interface AppState {
-  customers: Dict<Record<string, unknown>>;
+  customers: Dict<Customer>;
   cfg: Cfg;
   loaded: boolean;
   orders: Dict<Order>;

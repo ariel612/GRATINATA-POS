@@ -20,7 +20,11 @@ test('#1 no se puede bajar el total por debajo de lo ya pagado', async ({ app, p
   await page.fill('#spn', '2');
   await page.click('[data-act="spgo"]');
   await page.click('[data-act="cpok"]');
-  await page.locator('#modal [data-x="c"]').first().click().catch(() => {});
+  await page
+    .locator('#modal [data-x="c"]')
+    .first()
+    .click()
+    .catch(() => {});
   await page.locator('[data-act="cxi"]').first().click();
   await page.getByRole('button', { name: 'Cancelar producto' }).click();
   // esperado: se bloquea y el total sigue siendo $22.980

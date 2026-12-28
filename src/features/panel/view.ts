@@ -38,7 +38,7 @@ export function panelHTML() {
       ? `<div class="kv" style="grid-template-columns:1fr"><div><b>${o.people || '?'} personas,</b> ${dtStr(o.ts)} · #${esc(o.num)}</div>${o.note ? `<div>${esc(o.note)}</div>` : ''}</div>`
       : `<div class="kv"><span>Hora Inicio</span><b>${dtStr(o.ts)}</b><span>Cliente</span><b>${esc((o.client && o.client.name) || '—')}</b>${o.client && o.client.phone ? `<span>Teléfono</span><b>${esc(o.client.phone)}</b>` : ''}${
           o.type === 'delivery'
-            ? `<span>Dirección</span><b>${esc(addr(o.client))}</b>${o.zone ? `<span>Zona</span><b>${esc(o.zone)} · ${o.fee ? money(o.fee) : 'Gratis'}</b>` : ''}<span>Estado envío</span><b>${{ prep: 'En preparación', enviado: 'Enviado', entregado: 'Entregado' }[o.dstatus]}</b><span>Repartidor</span><select data-rider="1" style="border:1px solid #ccc;border-radius:3px;padding:6px;background:#fff"><option value="">— Elegir —</option>${arr(
+            ? `<span>Dirección</span><b>${esc(addr(o.client))}</b>${o.zone ? `<span>Zona</span><b>${esc(o.zone)} · ${o.fee ? money(o.fee) : 'Gratis'}</b>` : ''}<span>Estado envío</span><b>${{ prep: 'En preparación', enviado: 'Enviado', entregado: 'Entregado' }[o.dstatus || 'prep']}</b><span>Repartidor</span><select data-rider="1" style="border:1px solid #ccc;border-radius:3px;padding:6px;background:#fff"><option value="">— Elegir —</option>${arr(
                 S.cfg.riders,
               )
                 .map(
@@ -75,7 +75,7 @@ export function panelHTML() {
   hb.push(`<button class="ib" title="Imprimir ${isOpen ? 'precuenta' : 'ticket'}" data-act="precuenta">🧾</button>`);
   if (isOpen) hb.push(`<button class="ib" title="Editar datos" data-act="editinfo">✎</button>`);
   const d = disc(o);
-  const dup = o.type === 'mesa' && isOpen ? mesaOrders(o.mesa) : [];
+  const dup = o.type === 'mesa' && isOpen ? mesaOrders(o.mesa as string) : [];
   const dupHTML =
     dup.length > 1
       ? `<div class="banner"><b>⚠ Esta mesa tiene ${dup.length} cuentas abiertas.</b> ${dup.map((x, i) => `<button class="btn sm ${x.k === s.k ? 'dk' : ''}" data-act="selo" data-k="${x.k}">Cuenta ${i + 1} · ${money(total(x))}</button>`).join(' ')}</div>`
@@ -118,7 +118,7 @@ export function panelHTML() {
  ${o.type === 'delivery' && !o.void ? `<div class="acts" style="padding-top:0">${o.dstatus === 'prep' ? '<button class="btn" style="flex:1" data-act="dst" data-v="enviado">⇢ Marcar enviado</button>' : ''}${o.dstatus === 'enviado' ? '<button class="btn" style="flex:1" data-act="dst" data-v="entregado">✓ Marcar entregado</button>' : ''}</div>` : ''}
  ${isOpen && !live(o).length && !its.length ? `<div class="acts" style="padding-top:0"><button class="btn rd" style="flex:1" data-act="delempty">Eliminar pedido vacío</button></div>` : ''}`;
 }
-export function newFormHTML(type) {
+export function newFormHTML(type: string): string {
   const del = type === 'delivery';
   return `<div class="ph gold"><button class="ib back" data-act="desel">‹</button><h2>Nuevo pedido</h2></div><form class="frm" data-form="new" data-type="${type}">
  ${del ? `<label><b style="color:#333">Buscar cliente</b></label><div style="position:relative"><input id="cs" placeholder="Por nombre o teléfono" autocomplete="off"><div class="sugg" id="csug" style="display:none;left:0;right:0;top:40px"></div></div><div class="full" style="border-top:1px solid #ddd"></div>` : ''}
@@ -141,7 +141,7 @@ export function newFormHTML(type) {
  <label>Comentario</label><textarea name="note" rows="2"></textarea>
  <div class="full" style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn" data-act="cancelnew">Cancelar</button><button class="btn dk">Crear pedido</button></div></form>`;
 }
-export function selOrder(k) {
+export function selOrder(k: string): void {
   const o = S.orders[k];
   if (!o) return;
   if (S.mod === 'ventas') {

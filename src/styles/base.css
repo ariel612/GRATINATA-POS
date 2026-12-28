@@ -1,5 +1,40 @@
-:root{--g:#c9a84c;--gd:#a88a34;--gl:#f3e6bd;--blue:#428df1;--free:#79df9d;--pay:#ef6b5b;--sub:#555;--subon:#666;--left:#fafafa;--right:#f6f6f6;--tx:#333;--mu:#999}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13.2px;color:var(--tx);background:#666}
-button,input,select,textarea{font:inherit;color:inherit}
-#app{display:flex;flex-direction:column;height:100%;background:var(--left)}
+:root {
+  --g: #c9a84c;
+  --gd: #a88a34;
+  --gl: #f3e6bd;
+  --blue: #428df1;
+  --free: #79df9d;
+  --pay: #ef6b5b;
+  --sub: #555;
+  --subon: #666;
+  --left: #fafafa;
+  --right: #f6f6f6;
+  --tx: #333;
+  --mu: #999;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 13.2px;
+  color: var(--tx);
+  background: #666;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--left);
+}

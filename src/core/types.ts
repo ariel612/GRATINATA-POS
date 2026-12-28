@@ -6,7 +6,7 @@
 export type Role = 'admin' | 'caja' | 'cocina';
 export type OrderType = 'mostrador' | 'mesa' | 'delivery';
 export type OrderStatus = 'en_curso' | 'pagando' | 'cerrada';
-export type DeliveryStatus = 'prep' | 'env' | 'ent' | string;
+export type DeliveryStatus = 'prep' | 'enviado' | 'entregado';
 export type Dict<T> = Record<string, T>;
 
 export interface User {
@@ -120,6 +120,14 @@ export interface Client {
   fee?: number | string;
 }
 
+/** Cliente frecuente guardado en customers/{p+últimos 9 dígitos}. */
+export interface Customer extends Client {
+  /** número de pedidos */
+  n?: number;
+  /** último pedido (ms) */
+  last?: number;
+}
+
 export interface Order {
   num: number | string;
   ts: number;
@@ -134,7 +142,8 @@ export interface Order {
   people?: number;
   note?: string;
   client?: Client;
-  zone?: string;
+  /** nombre de la zona de envío (null si no es delivery: RTDB no acepta undefined) */
+  zone?: string | null;
   rider?: string | null;
   dstatus?: DeliveryStatus;
   parts?: Dict<Part>;
@@ -164,7 +173,7 @@ export interface Ticket {
   where: string;
   people: number | null;
   ts: number;
-  status: 'nuevo' | 'preparando' | 'listo' | string;
+  status: 'nuevo' | 'preparando' | 'listo' | 'entregado';
   by: string;
   note: string;
   items: TicketItem[];

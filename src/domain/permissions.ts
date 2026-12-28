@@ -1,7 +1,12 @@
 import { S, me } from '../core/state';
 import { toast } from '../core/toast';
+import type { Role } from '../core/types';
 
-export const MODS = {
+export type Sub = [id: string, label: string];
+/** 1 = acceso a todas las subsecciones; array = solo esas. */
+type Access = 1 | string[];
+
+export const MODS: Record<string, { t: string; subs: Sub[] }> = {
   rest: {
     t: 'Restaurante',
     subs: [
@@ -37,7 +42,7 @@ export const MODS = {
     ],
   },
 };
-export const ROLE = {
+export const ROLE: Record<Role, Record<string, Access>> = {
   admin: {
     rest: 1,
     cocina: 1,
@@ -48,13 +53,13 @@ export const ROLE = {
   caja: { rest: 1, cocina: 1, ventas: ['historial', 'ranking', 'fudo'], usuarios: ['repartidores'] },
   cocina: { cocina: 1 },
 };
-export const modsFor = () => Object.keys(MODS).filter((m) => S.user && ROLE[me().role][m]);
-export const subsFor = (m) => {
+export const modsFor = (): string[] => Object.keys(MODS).filter((m) => S.user && ROLE[me().role][m]);
+export const subsFor = (m: string): Sub[] => {
   const r = ROLE[me().role][m];
   return MODS[m].subs.filter((s) => r === 1 || (Array.isArray(r) && r.includes(s[0])));
 };
-export const isAdmin = () => S.user && me().role === 'admin';
-export function canEdit() {
+export const isAdmin = (): boolean => !!S.user && me().role === 'admin';
+export function canEdit(): boolean {
   if (S.mode === 'local' || S.loaded) return true;
   toast('Aún sin conexión con la base de datos');
   return false;

@@ -1,10 +1,14 @@
 import { RT } from '../core/runtime';
-import { S, me } from '../core/state';
+import { me } from '../core/state';
 import { $, arr, dtStr, esc, money } from '../core/utils';
 import { addr } from '../domain/customers';
 import { disc, lineAmt, live, remaining, sub, total, whereOf } from '../domain/orders';
+import type { Client, Order, Part, Ticket } from '../core/types';
 
-export function partHTML(o, p, n) {
+/* Tickets térmicos 80 mm: el HTML se pinta en #ticket y se imprime con window.print(). */
+
+/** Ticket de un pago parcial (cuenta dividida). */
+export function partHTML(o: Order, p: Partial<Part> & Pick<Part, 'amount'>, n: number): string {
   return (
     TH('PAGO PARCIAL ' + n) +
     `<div class="r big"><span>#${esc(o.num)}</span><span>${esc(whereOf(o).toUpperCase())}</span></div><div>${dtStr(p.ts || Date.now())} · ${esc(me().name)}</div><hr>` +
@@ -17,8 +21,9 @@ export function partHTML(o, p, n) {
     `<hr><div class="r"><span>Total cuenta</span><span>${money(total(o))}</span></div><div class="r"><span>Restante</span><span>${money(remaining(o))}</span></div><hr><div class="c">¡Gracias por preferirnos!</div><div class="c">&nbsp;</div>`
   );
 }
-export const TH = (t) => `<h1>GRATINATA PIZZA</h1><div class="c">${t}</div><hr>`;
-export function kitchenHTML(t) {
+export const TH = (t: string): string => `<h1>GRATINATA PIZZA</h1><div class="c">${t}</div><hr>`;
+/** Comanda de cocina. */
+export function kitchenHTML(t: Ticket): string {
   return (
     TH('*** COMANDA COCINA ***') +
     `<div class="r big"><span>#${esc(t.num)}</span><span>${esc(t.where.toUpperCase())}${t.people ? ' · ' + t.people + 'p' : ''}</span></div><div>${dtStr(t.ts)} · ${esc(t.by)}</div><hr>` +
@@ -34,8 +39,9 @@ export function kitchenHTML(t) {
     '<hr><div class="c">&nbsp;</div>'
   );
 }
-export function receiptHTML(o, pre = false) {
-  const c = o.client || {};
+/** Precuenta (pre=true) o control de recepción con pagos. */
+export function receiptHTML(o: Order, pre = false): string {
+  const c: Client = o.client || {};
   const its = live(o);
   return (
     TH(pre ? 'PRECUENTA' : 'CONTROL RECEPCIÓN') +
@@ -57,20 +63,21 @@ export function receiptHTML(o, pre = false) {
       ? `<div class="r"><span>Propina sugerida 10%</span><span>${money(Math.round(total(o) * 0.1))}</span></div><div class="r"><span>Total con propina</span><span>${money(Math.round(total(o) * 1.1))}</span></div>`
       : '') +
     (!pre && o.tip
-      ? `<div class="r"><span>Propina</span><span>${money(o.tip)}</span></div><div class="r big"><span>TOTAL PAGADO</span><span>${money(total(o) + o.tip)}</span></div>`
+      ? `<div class="r"><span>Propina</span><span>${money(o.tip)}</span></div><div class="r big"><span>TOTAL PAGADO</span><span>${money(total(o) + (o.tip || 0))}</span></div>`
       : '') +
     (!pre && o.pays
       ? arr(o.pays)
           .map((p) => `<div class="r"><span>${esc(p.m)}</span><span>${money(p.a)}</span></div>`)
           .join('') + (o.change ? `<div class="r"><span>Vuelto</span><span>${money(o.change)}</span></div>` : '')
       : '') +
-    (pre && o.people > 1
+    (pre && o.people && o.people > 1
       ? `<div class="r"><span>Por persona (${o.people})</span><span>${money(total(o) / o.people)}</span></div>`
       : '') +
     '<hr><div class="c">¡Gracias por preferirnos!</div><div class="c">&nbsp;</div>'
   );
 }
-export function printTicket(html) {
+/** Encola la impresión (una a la vez). */
+export function printTicket(html: string): void {
   RT.printQ = RT.printQ.then(
     () =>
       new Promise((r) => {
@@ -79,7 +86,9 @@ export function printTicket(html) {
         setTimeout(() => {
           try {
             window.print();
-          } catch (e) {}
+          } catch {
+            /* sin efecto: se ignora */
+          }
           document.body.classList.remove('printing');
           setTimeout(r, 300);
         }, 120);

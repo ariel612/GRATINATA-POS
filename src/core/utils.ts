@@ -52,6 +52,11 @@ export const arr = <T>(v: T[] | Dict<T> | null | undefined): T[] =>
 /** Copia profunda apta para JSON (undefined → null), como exige Firebase. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const clean = (v: any): any => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
+/** Texto legible de un error de Firebase/JS (code > message > String). */
+export const errMsg = (e: unknown): string => {
+  const x = e as { code?: string; message?: string } | null;
+  return x?.code || x?.message || String(e);
+};
 export const wait = <T>(ms: number, v?: T): Promise<T | undefined> => new Promise((r) => setTimeout(() => r(v), ms));
 export const withTO = <T>(p: Promise<T>, ms: number): Promise<T> =>
   Promise.race([

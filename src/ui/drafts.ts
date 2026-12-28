@@ -1,21 +1,23 @@
 import { $ } from '../core/utils';
 
-export const DRAFT = {};
-export const newForm = () => $('#R form[data-form=new]');
+/** Borradores del formulario "Nuevo pedido" por tipo, para no perderlos al re-renderizar. */
+export const DRAFT: Record<string, Record<string, string>> = {};
+export const newForm = (): HTMLFormElement | null => $<HTMLFormElement>('#R form[data-form=new]');
 export function saveDraft() {
   const f = newForm();
   if (!f || f.dataset.done) return;
-  const v = {};
-  for (const el of f.elements) if (el.name) v[el.name] = el.value;
-  DRAFT[f.dataset.type] = v;
+  const v: Record<string, string> = {};
+  for (const el of f.elements as unknown as HTMLInputElement[]) if (el.name) v[el.name] = el.value;
+  DRAFT[f.dataset.type as string] = v;
 }
 export function restoreDraft() {
   const f = newForm();
-  const v = f && DRAFT[f.dataset.type];
-  if (!v) return;
-  for (const el of f.elements) if (el.name && v[el.name] !== undefined) el.value = v[el.name];
+  const v = f && DRAFT[f.dataset.type as string];
+  if (!f || !v) return;
+  for (const el of f.elements as unknown as HTMLInputElement[])
+    if (el.name && v[el.name] !== undefined) el.value = v[el.name];
 }
-export function dropDraft(type) {
+export function dropDraft(type: string): void {
   const f = newForm();
   if (f && f.dataset.type === type) f.dataset.done = '1';
   delete DRAFT[type];

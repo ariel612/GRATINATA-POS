@@ -2,10 +2,42 @@ import { arr, esc, money } from '../../core/utils';
 import { DB } from '../../data/db';
 import { kvList, opt, rankHTML } from '../ventas/views';
 import { render } from '../../ui/render';
+import type { Dict } from '../../core/types';
+import type { RankRow } from '../../domain/stats';
 
+/**
+ * Venta histórica importada desde Fudo (historico/{año}), guardada como arreglo posicional
+ * para ahorrar espacio. Tipo: L = mesa, M = mostrador, D = delivery. Fecha 'dd-mm-aaaa'.
+ */
+export type FudoRow = [
+  id: number,
+  type: string,
+  mesa: string | number,
+  people: number,
+  client: string,
+  x5: unknown,
+  pay: string,
+  total: number,
+  disc: number,
+  tip: number,
+  fee: number,
+  date: string,
+  start: string,
+  end: string,
+  x14: unknown,
+  anulada: unknown,
+  items: [qty: number, name: string, amount: number][],
+];
+/** Fila + fecha ISO (aaaa-mm-dd) para filtrar por rango. */
+export interface FudoEntry {
+  r: FudoRow;
+  d: string;
+}
+
+/** Estado de la pantalla "Histórico Fudo" (con caché por año). */
 export const H = {
-  cache: {},
-  year: null,
+  cache: {} as Dict<FudoEntry[]>,
+  year: null as string | null,
   loading: false,
   err: '',
   from: '',
@@ -13,13 +45,15 @@ export const H = {
   type: '',
   pay: '',
   q: '',
-  sel: null,
+  sel: null as number | null,
   lim: 200,
+  /** debounce de la búsqueda */
+  qt: undefined as ReturnType<typeof setTimeout> | undefined,
 };
-export const HT = { L: 'Mesa', M: 'Mostrador', D: 'Delivery' };
+export const HT: Dict<string> = { L: 'Mesa', M: 'Mostrador', D: 'Delivery' };
 export const MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-export const hDate = (f) => f.slice(6, 10) + '-' + f.slice(3, 5) + '-' + f.slice(0, 2);
-export async function hLoad(y) {
+export const hDate = (f: string): string => f.slice(6, 10) + '-' + f.slice(3, 5) + '-' + f.slice(0, 2);
+export async function hLoad(y: string): Promise<void> {
   H.year = y;
   H.sel = null;
   if (H.cache[y]) {
@@ -33,29 +67,31 @@ export async function hLoad(y) {
   try {
     const v = await DB.get('historico/' + y, 0, 90000);
     H.cache[y] = arr(v)
-      .filter((r) => Array.isArray(r) && r.length >= 17)
+      .filter((r): r is FudoRow => Array.isArray(r) && r.length >= 17)
       .map((r) => ({ r, d: hDate(r[11]) }));
     hDefaults();
   } catch (e) {
-    H.err = e.code || e.message || 'error';
+    const x = e as { code?: string; message?: string };
+    H.err = x?.code || x?.message || 'error';
   }
   H.loading = false;
   render();
 }
-export function hDefaults() {
-  const l = H.cache[H.year] || [];
+export function hDefaults(): void {
+  const l = (H.year && H.cache[H.year]) || [];
   const ds = l.map((x) => x.d).sort();
   H.from = ds[0] || '';
   H.to = ds[ds.length - 1] || '';
 }
-export function hFiltered() {
-  const l = H.cache[H.year] || [];
+export function hFiltered(): FudoEntry[] {
+  const l = (H.year && H.cache[H.year]) || [];
   return l.filter(
     ({ r, d }) =>
       d >= H.from && d <= H.to && (!H.type || r[1] === H.type) && (!H.pay || (r[6] || 'Sin pago').includes(H.pay)),
   );
 }
-export function hStats(list) {
+export function hStats(list: FudoEntry[]) {
+  const rank: Dict<RankRow> = {};
   const s = {
     n: 0,
     tot: 0,
@@ -65,11 +101,11 @@ export function hStats(list) {
     disc: 0,
     fee: 0,
     anul: 0,
-    byT: {},
-    byP: {},
-    byM: Array(12).fill(0),
-    byW: Array(7).fill(0),
-    rank: {},
+    byT: {} as Dict<number>,
+    byP: {} as Dict<number>,
+    byM: Array<number>(12).fill(0),
+    byW: Array<number>(7).fill(0),
+    rank: [] as RankRow[],
   };
   for (const { r, d } of list) {
     if (r[15]) {
@@ -92,19 +128,19 @@ export function hStats(list) {
     s.byW[new Date(d + 'T12:00:00').getDay()] += r[7];
     for (const [q, n, a] of r[16]) {
       const k = n.trim();
-      const x = (s.rank[k] ??= { name: k, qty: 0, amt: 0 });
+      const x = (rank[k] ??= { name: k, qty: 0, amt: 0 });
       x.qty += q;
       x.amt += a;
     }
   }
-  s.rank = Object.values(s.rank).sort((a, b) => b.qty - a.qty);
+  s.rank = Object.values(rank).sort((a, b) => b.qty - a.qty);
   return s;
 }
-export function barsHTML(vals, labels) {
+export function barsHTML(vals: number[], labels: string[]): string {
   const mx = Math.max(1, ...vals);
   return `<div style="display:flex;gap:6px;align-items:flex-end;height:150px;padding-top:10px">${vals.map((v, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="${labels[i]}: ${money(v)}"><small style="font-size:10px;color:#777;white-space:nowrap">${v ? Math.round((v / 1e6) * 10) / 10 + 'M' : ''}</small><div style="width:100%;background:var(--g);height:${(v / mx) * 100}%;min-height:${v ? 2 : 0}px;border-radius:2px 2px 0 0"></div><small style="margin-top:4px">${labels[i]}</small></div>`).join('')}</div>`;
 }
-export function fudoHTML() {
+export function fudoHTML(): string {
   const years = ['2026', '2025', '2024'];
   if (!H.year) {
     setTimeout(() => hLoad(years[0]), 0);
@@ -121,7 +157,8 @@ export function fudoHTML() {
   const rows = list
     .filter(({ r }) => !q || String(r[0]).includes(q) || (r[4] || '').toLowerCase().includes(q))
     .slice(0, H.lim);
-  const pays = [...new Set((H.cache[H.year] || []).map((x) => x.r[6] || 'Sin pago'))].filter((p) => !p.includes('-'));
+  const cur = H.cache[H.year] || [];
+  const pays = [...new Set(cur.map((x) => x.r[6] || 'Sin pago'))].filter((p) => !p.includes('-'));
   return `<div class="pg"><div class="flt">${ysel}<label>Desde<input type="date" data-h="from" value="${H.from}"></label><label>Hasta<input type="date" data-h="to" value="${H.to}"></label>
  <label>Tipo de venta<select data-h="type">${opt(
    [
@@ -143,10 +180,10 @@ export function fudoHTML() {
  <div style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><b style="font-size:15px">Ventas</b><input id="hq" placeholder="Buscar por N° o cliente" value="${esc(H.q)}" style="border:1px solid #ccc;border-radius:3px;padding:7px 9px;flex:1;max-width:280px"><small style="color:#888">mostrando ${rows.length} de ${list.length}</small></div>
  <table class="t"><thead><tr><th>ID</th><th>Fecha</th><th class="hm">Hora</th><th>Tipo</th><th class="hm">Cliente / Mesa</th><th>Pago</th><th>Total</th></tr></thead><tbody>${rows.map(({ r }) => `<tr class="${r[15] ? 'b-gray' : 'b-green'} ${H.sel === r[0] ? 'sel' : ''}" data-act="hsel2" data-v="${r[0]}"><td>${r[0]}</td><td>${r[11].replace(/-/g, '/')}</td><td class="hm">${esc(r[12])}</td><td>${r[15] ? '<span class="pill gray">Anulada</span>' : HT[r[1]] || esc(r[1])}</td><td class="hm">${r[1] === 'L' ? 'Mesa ' + r[2] + (r[3] ? ' · ' + r[3] + 'p' : '') : esc(r[4])}</td><td>${esc(r[6])}</td><td class="amt">${money(r[7])}</td></tr>`).join('') || '<tr><td class="no" colspan="7">Sin ventas</td></tr>'}</tbody></table>
  ${list.length > rows.length && !q ? `<div style="text-align:center;margin:12px"><button class="btn" data-act="hmore">Mostrar más resultados</button></div>` : ''}
- <p style="color:#888;font-size:12px">Datos importados desde Fudo. Último registro de ${H.year}: ${esc(((H.cache[H.year] || [])[0] || { r: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, '—'] }).r[11])}.</p></div>`;
+ <p style="color:#888;font-size:12px">Datos importados desde Fudo. Último registro de ${H.year}: ${esc(cur[0]?.r[11] ?? '—')}.</p></div>`;
 }
-export function fudoPanel() {
-  const x = H.sel != null && (H.cache[H.year] || []).find((x) => x.r[0] === H.sel);
+export function fudoPanel(): string {
+  const x = H.sel != null && H.year ? (H.cache[H.year] || []).find((x) => x.r[0] === H.sel) : undefined;
   if (!x) return '<div class="empty">‹ Selecciona una venta</div>';
   const r = x.r;
   return `<div class="ph ${r[15] ? 'red' : 'blue'}"><button class="ib back" data-act="hdesel">‹</button><h2>ID #${r[0]} · ${HT[r[1]] || r[1]}</h2></div>

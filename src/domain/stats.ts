@@ -1,9 +1,31 @@
 import { S } from '../core/state';
 import { arr, dayStr } from '../core/utils';
 import { live, open, ordersArr, total } from './orders';
+import type { Dict, Order, OrderK, OrderType } from '../core/types';
 
-export const TL = { mostrador: 'Mostrador', mesa: 'Mesa', delivery: 'Delivery' };
-export function filtered() {
+export interface RankRow {
+  name: string;
+  pid?: number;
+  qty: number;
+  amt: number;
+}
+export interface Stats {
+  total: number;
+  n: number;
+  people: number;
+  mesaT: number;
+  tips: number;
+  open: number;
+  voids: number;
+  byType: Dict<number>;
+  /** neto de vuelto: el efectivo descuenta el vuelto entregado */
+  byPay: Dict<number>;
+  rank: RankRow[];
+}
+
+export const TL: Record<OrderType, string> = { mostrador: 'Mostrador', mesa: 'Mesa', delivery: 'Delivery' };
+/** Órdenes que pasan los filtros de Ventas (S.f), más recientes primero. */
+export function filtered(): OrderK[] {
   const F = S.f;
   return ordersArr()
     .filter((o) => {
@@ -19,11 +41,12 @@ export function filtered() {
     })
     .sort((a, b) => b.ts - a.ts);
 }
-export function stats(list) {
+/** Totales de ventas cerradas no anuladas: por tipo, por medio de pago y ranking de productos. */
+export function stats(list: Order[]): Stats {
   const v = list.filter((o) => o.status === 'cerrada' && !o.void);
-  const byType = {},
-    byPay = {},
-    rank = {};
+  const byType: Dict<number> = {},
+    byPay: Dict<number> = {},
+    rank: Dict<RankRow> = {};
   let people = 0,
     mesaT = 0,
     tips = 0;
@@ -34,9 +57,9 @@ export function stats(list) {
       byPay[p.m] = (byPay[p.m] || 0) + p.a;
     });
     if (o.change) byPay['Efectivo'] = (byPay['Efectivo'] || 0) - o.change;
-    tips += +o.tip || 0;
+    tips += Number(o.tip) || 0;
     if (o.type === 'mesa') {
-      people += +o.people || 0;
+      people += Number(o.people) || 0;
       mesaT += t;
     }
     live(o).forEach((i) => {

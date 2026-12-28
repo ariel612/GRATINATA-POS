@@ -3,8 +3,9 @@ import { S } from '../../core/state';
 import { arr, esc } from '../../core/utils';
 import { DB, writeErr } from '../../data/db';
 import { canEdit } from '../../domain/permissions';
+import type { Cfg, MenuItem } from '../../core/types';
 
-export function saveCfg(key) {
+export function saveCfg(key: keyof Cfg): void {
   localStorage.gpos7_cfg = JSON.stringify(S.cfg);
   DB.set(CFG + '/' + key, S.cfg[key]).catch(writeErr);
 }
@@ -55,14 +56,14 @@ export function productosHTML() {
  <div class="flt" style="margin-bottom:14px"><label style="flex-direction:row;align-items:center;gap:8px;font-size:13px">⌕ Buscar en todas las categorías:<input id="pq" value="${esc(S.pq || '')}"></label></div>
  <table class="t"><thead><tr><th>Producto</th><th class="hm">Categoría</th><th>Precio</th><th title="Favorito">★</th><th>Agotado</th><th></th></tr></thead><tbody id="ptb">${prodRows(list)}</tbody></table></div></div></div>`;
 }
-export const prodRows = (l) =>
+export const prodRows = (l: MenuItem[]): string =>
   l
     .map(
       (m) =>
         `<tr class="b-gray" style="cursor:default"><td><input data-pf="name" data-id="${m.id}" value="${esc(m.name)}" style="width:100%;min-width:140px"></td><td class="hm"><input data-pf="cat" data-id="${m.id}" value="${esc(m.cat)}" style="width:130px"></td><td><input data-pf="price" data-id="${m.id}" inputmode="numeric" value="${m.price}" style="width:90px"></td><td><input type="checkbox" data-pf="fav" data-id="${m.id}" ${m.fav ? 'checked' : ''}></td><td><input type="checkbox" data-pf="out" data-id="${m.id}" ${m.out ? 'checked' : ''}></td><td><button class="btn sm" data-act="delprod" data-id="${m.id}">✕</button></td></tr>`,
     )
     .join('') || '<tr><td class="no" colspan="6">Sin productos</td></tr>';
-export function saveMenu() {
+export function saveMenu(): void {
   if (!canEdit()) return;
   localStorage.gpos7_cfg = JSON.stringify(S.cfg);
   DB.set(CFG + '/menu', S.cfg.menu).catch(writeErr);

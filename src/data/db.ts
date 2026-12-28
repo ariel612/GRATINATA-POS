@@ -73,7 +73,7 @@ export const DB = {
 };
 
 export const writeErr = (e: unknown): void => {
-  const m = (e && errCode(e)) || 'error';
+  const m: string = (e ? errCode(e) : '') || 'error';
   if (/permission/i.test(m)) {
     S.netErr = m;
     render();

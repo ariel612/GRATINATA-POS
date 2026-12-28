@@ -4,9 +4,11 @@ import { DB, writeErr } from '../../data/db';
 import { extGroups } from '../../domain/orders';
 import { closeModal, modal } from '../../ui/modal';
 import { renderList, renderPanel } from '../../ui/render';
+import type { Item, Writes } from '../../core/types';
 
-export const EX = { k: null, ik: null, sel: {}, q: 1 };
-export function openExtras(k, ik) {
+/** Estado del modal de extras: pedido, ítem, extras marcados y unidades a las que se aplican. */
+export const EX = { k: '', ik: '', sel: {} as Record<string, boolean>, q: 1 };
+export function openExtras(k: string, ik: string): void {
   const o = S.orders[k],
     i = o && o.items[ik];
   if (!i) return;
@@ -57,10 +59,10 @@ export function saveExtras() {
     .filter((e) => EX.sel[e.n])
     .map((e) => ({ n: e.n, p: +e.p || 0 }));
   const q = Math.max(1, Math.min(i.qty, Math.round(+($('#exq') ? $('#exq').value : i.qty) || i.qty)));
-  const w = {};
+  const w: Writes = {};
   if (q < i.qty) {
     const nk = DB.key('x');
-    const ni = { ...i, qty: q, ext, ts: i.ts + 0.0001 };
+    const ni: Item & { ik?: string } = { ...i, qty: q, ext, ts: i.ts + 0.0001 };
     delete ni.ik;
     w['orders/' + k + '/items/' + EX.ik + '/qty'] = i.qty - q;
     w['orders/' + k + '/items/' + nk] = ni;

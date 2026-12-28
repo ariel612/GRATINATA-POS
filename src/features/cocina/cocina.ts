@@ -1,9 +1,13 @@
 import { S } from '../../core/state';
 import { arr, esc, timeStr } from '../../core/utils';
+import type { Ticket } from '../../core/types';
 
-export function beep() {
+type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
+
+/** Pitido corto al llegar una comanda nueva (cocina). */
+export function beep(): void {
   try {
-    const c = new (window.AudioContext || window.webkitAudioContext)();
+    const c = new (window.AudioContext || (window as AudioWindow).webkitAudioContext!)();
     const o = c.createOscillator();
     o.frequency.value = 880;
     o.connect(c.destination);
@@ -12,17 +16,20 @@ export function beep() {
       o.stop();
       c.close();
     }, 350);
-  } catch (e) {}
+  } catch {
+    /* sin audio */
+  }
 }
-export function cocinaHTML() {
+export function cocinaHTML(): string {
   const ts = Object.entries(S.tickets)
     .map(([k, t]) => ({ ...t, k }))
     .filter((t) => t.status !== 'entregado')
     .sort((a, b) => a.ts - b.ts);
-  const nx = {
+  const nx: Record<Ticket['status'], [Ticket['status'], string]> = {
     nuevo: ['preparando', '▶ Preparar'],
     preparando: ['listo', '✔ Listo'],
     listo: ['entregado', 'Entregado'],
+    entregado: ['entregado', 'Entregado'],
   };
   return `<div class="bar"><h1>Comandas</h1><span>${ts.length} activas</span></div><div class="pg"><div class="kds">${
     ts
