@@ -23,6 +23,7 @@ import { DB, trySeed, writeErr } from './data/db';
 import { L } from './data/local';
 import { OFF, flush } from './data/offline';
 import { addr, custKey } from './domain/customers';
+import { menuMatch, searchMenu } from './domain/search';
 import { canEdit } from './domain/permissions';
 import { custSearch, fillCustomer, newRider } from './features/clientes/clientes';
 import { P, addPay, renderClose } from './features/cobro/cobro';
@@ -335,7 +336,7 @@ document.addEventListener('input', (e) => {
       s.style.display = 'none';
       return;
     }
-    const r = S.cfg.menu.filter((m) => !m.out && m.name.toLowerCase().includes(q)).slice(0, 12);
+    const r = searchMenu(S.cfg.menu, q);
     s.innerHTML =
       r
         .map((m) => `<div data-act="sug" data-id="${m.id}"><span>${esc(m.name)}</span><b>${money(m.price)}</b></div>`)
@@ -355,8 +356,7 @@ document.addEventListener('input', (e) => {
     }
   } else if (t.id === 'pq') {
     S.pq = t.value;
-    const f = S.pq.toLowerCase();
-    $('#ptb').innerHTML = prodRows(S.cfg.menu.filter((m) => !f || m.name.toLowerCase().includes(f)));
+    $('#ptb').innerHTML = prodRows(S.cfg.menu.filter((m) => menuMatch(m, t.value)));
   } else if (t.id === 'hq') {
     H.q = t.value;
     clearTimeout(H.qt);

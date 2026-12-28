@@ -1,3 +1,4 @@
+import { menuMatch } from '../../domain/search';
 import { CFG } from '../../config/defaults';
 import { S } from '../../core/state';
 import { arr, esc } from '../../core/utils';
@@ -45,12 +46,8 @@ export function productosHTML() {
   const menu = S.cfg.menu;
   const cats = [...new Set(menu.map((m) => m.cat))];
   if (S.pcat && !cats.includes(S.pcat)) S.pcat = '';
-  const f = (S.pq || '').toLowerCase();
-  const list = f
-    ? menu.filter((m) => m.name.toLowerCase().includes(f))
-    : S.pcat
-      ? menu.filter((m) => m.cat === S.pcat)
-      : menu;
+  const f = (S.pq || '').trim();
+  const list = f ? menu.filter((m) => menuMatch(m, f)) : S.pcat ? menu.filter((m) => m.cat === S.pcat) : menu;
   return `<div class="sbl"><div class="side"><button class="${!S.pcat ? 'on' : ''}" data-act="pcat" data-v="">Todas (${menu.length})</button>${cats.map((c) => `<button class="${S.pcat === c ? 'on' : ''}" data-act="pcat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
  <div class="L"><div class="pg"><div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:12px"><button class="btn go" data-act="addprod">＋ Nuevo producto</button></div>
  <div class="flt" style="margin-bottom:14px"><label style="flex-direction:row;align-items:center;gap:8px;font-size:13px">⌕ Buscar en todas las categorías:<input id="pq" value="${esc(S.pq || '')}"></label></div>

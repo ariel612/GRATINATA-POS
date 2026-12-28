@@ -5,7 +5,7 @@ import { TEST_PIN, test, expect } from './fixtures';
  * Cuando se corrigen en la app modular, se agregan a FIXED_IN_APP y el proyecto "app" debe pasar.
  */
 // Bugs ya corregidos en la versión modular (proyecto "app"). En "legacy" siguen presentes.
-const FIXED_IN_APP = new Set([1, 2, 3, 5, 6, 7]);
+const FIXED_IN_APP = new Set([1, 2, 3, 5, 6, 7, 8]);
 // KNOWN_BUGS_RAW=1 desactiva test.fail() para ver el error real.
 const stillBroken = (projectName: string, bug: number) =>
   process.env.KNOWN_BUGS_RAW !== '1' && !(projectName === 'app' && FIXED_IN_APP.has(bug));
@@ -112,4 +112,14 @@ test('#7 un monto recibido negativo se rechaza', async ({ app, page }, info) => 
   await page.click('[data-act="cpadd"]');
   await expect(app.toast()).toContainText('Monto inválido', { timeout: 3000 });
   await expect(app.modal()).not.toContainText('$500');
+});
+
+test('#8 la búsqueda ignora acentos y busca por categoría', async ({ app, page }, info) => {
+  test.fail(stillBroken(info.project.name, 8), 'QA #8: búsqueda');
+  await app.login();
+  await app.newMostradorOrder();
+  await page.fill('#ps', 'pizza');
+  await expect(page.locator('#sugg [data-act="sug"]').first()).toBeVisible({ timeout: 2000 });
+  await page.fill('#ps', 'café');
+  await expect(page.locator('#sugg')).toContainText(/cafe/i);
 });
