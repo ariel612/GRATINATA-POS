@@ -9,7 +9,7 @@
 | URL                   | https://ariel612.github.io/GRATINATA-POS/                                                                                                                                                      |
 | Repo probable         | `ariel612/GRATINATA-POS`, archivo único `index.html` (todo el JS va en un solo `<script type="module">`) + `sw.js`                                                                             |
 | Versión probada       | `index.html` servido el 2026-12-28, md5 `3eb6a3721d41378afd6e0ec14e482666`. **Los números de línea se refieren a esa versión.** Si el archivo cambió, busca por el fragmento de código citado. |
-| Usuario de prueba     | Ariel (admin), con su PIN                                                                                                                                                                        |
+| Usuario de prueba     | Ariel (admin), con su PIN                                                                                                                                                                      |
 | Entorno               | Copia local servida en `127.0.0.1`, con Firebase bloqueado, así que la app corrió en su **modo local** (localStorage). No se escribió nada en la base de datos de producción.                  |
 | Viewports             | 1366×850 (escritorio), 390×844 (móvil)                                                                                                                                                         |
 | Errores JS en consola | Ninguno en ninguna pantalla (solo los esperados por bloquear Firebase y el service worker)                                                                                                     |
@@ -270,12 +270,13 @@ El modal "CANCELAR MED MARGARITA" tiene los botones **"Cancelar"** y **"Cancelar
 
 ## Cómo reproducir con Playwright
 
-Los scripts están en `qa/s/*.js` y el runner en `qa/run.js`. El runner bloquea todo host que no sea `127.0.0.1`, así que no toca producción.
+Cada hallazgo corregido tiene su test en `tests/e2e/known-bugs.spec.ts`. En el proyecto `legacy` (el `index.html`
+original) esos tests están marcados como fallo esperado; en el proyecto `app` deben pasar. Los tests bloquean todo
+host que no sea `127.0.0.1`, así que nunca tocan producción.
 
 ```bash
-cd qa/site && python -m http.server 8765 --bind 127.0.0.1 &   # sirve la copia local de index.html
-cd qa && NODE_PATH="$(npm root -g)" node run.js s/01login.js --fresh
-NODE_PATH="$(npm root -g)" node run.js s/10mesa2.js   # luego 11split.js, 12over.js, 13overclose.js → bug #1
+npm install
+npx playwright install chromium
+npm run e2e                                   # legacy + app
+KNOWN_BUGS_RAW=1 npx playwright test known-bugs --project=legacy   # ver el error real de cada bug en el original
 ```
-
-El estado (localStorage) se guarda entre corridas en `qa/state.json`. Usa `--fresh` para empezar de cero y `--mobile` para el viewport de 390 px.
