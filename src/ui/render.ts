@@ -10,6 +10,7 @@ import { mesasHTML } from '../features/mesas/view';
 import { panelHTML } from '../features/panel/view';
 import { modsHTML, productosHTML, promosHTML, zonesHTML } from '../features/productos/productos';
 import { PRAC } from '../data/practice';
+import { webBarHTML } from '../features/web/web';
 import { deliveryHTML, mostradorHTML } from '../features/rest/lists';
 import { equipoHTML, ridersHTML, usuariosHTML } from '../features/usuarios/usuarios';
 import { cierreHTML, cierresHTML } from '../features/ventas/cierre';
@@ -67,7 +68,7 @@ export function render() {
   app.innerHTML = `<div class="top"><div class="lg"><b>GRATI<br>NATA</b></div><div class="ic">${mods.map((m) => `<button class="${S.mod === m ? 'on' : ''}" title="${MODS[m].t}" aria-label="${MODS[m].t}" data-act="mod" data-v="${m}">${svg(m)}${m === 'cocina' && nT ? `<span class="bd">${nT}</span>` : ''}</button>`).join('')}</div>
  <div class="rt"><span class="sq" title="${sl}"><i class="dot ${sc}"></i><span>${sl}</span></span><button class="sq" data-act="logout" title="Cerrar sesión" aria-label="Cerrar sesión de ${esc(me().name)}">👤 <span>${esc(me().name)}</span></button></div></div>
  <div class="subn">${subs.map((s) => `<button class="${S.sub === s[0] ? 'on' : ''}" data-act="sub" data-v="${s[0]}">${s[1]}</button>`).join('')}${S.mod === 'rest' && S.sub === 'mesas' ? `<div class="srch">⌕<input id="tq" placeholder="Ir a mesa" value="${esc(S.tq)}"></div>` : ''}</div>
- ${PRAC ? '<div class="prac">🧪 MODO PRÁCTICA: estos pedidos no son reales y no afectan las ventas</div>' : ''}${banner}<div class="split" id="split">${safeBody()}</div>`;
+ ${PRAC ? '<div class="prac">🧪 MODO PRÁCTICA: estos pedidos no son reales y no afectan las ventas</div>' : ''}${banner}${webBarHTML()}<div class="split" id="split">${safeBody()}</div>`;
   restoreDraft();
   scrollers().forEach((x, i) => {
     if (tops[i]) x.scrollTop = tops[i];

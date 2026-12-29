@@ -180,6 +180,8 @@ export interface Order {
   payTs?: number | null;
   /** lista de precios aplicada */
   promo?: Promo | null;
+  /** clave en pedidos_web/ si vino de la página web */
+  web?: string | null;
 }
 export type OrderK = Order & { k: string };
 
@@ -220,3 +222,39 @@ export interface Ticket {
 
 /** Escritura multi-ruta: { 'orders/abc/status': 'cerrada', ... } */
 export type Writes = Dict<unknown>;
+
+/** Producto de un pedido hecho en la página web (pedidos_web/{id}/items). */
+export interface WebItem {
+  /** id del producto en el menú del POS (cfg7/menu); si falta, se busca por nombre */
+  pid?: number | null;
+  name: string;
+  qty: number;
+  note?: string;
+  /** nombres de adicionales elegidos (el precio lo pone el POS) */
+  ext?: string[];
+}
+/** Pedido hecho en la página web: lo escribe la función de Vercel, el POS lo acepta o rechaza. */
+export interface WebOrder {
+  ts: number;
+  status: 'nuevo' | 'aceptado' | 'rechazado';
+  tipo: 'delivery' | 'retiro';
+  cliente: Client & { ref?: string };
+  /** nombre de la zona según el cotizador de la web */
+  zona?: string | null;
+  /** costo de envío que vio el cliente (se usa solo si la zona no existe en el POS) */
+  envio?: number | null;
+  items: WebItem[] | Dict<WebItem>;
+  /** total que vio el cliente (solo referencia: el POS calcula con sus precios) */
+  total?: number | null;
+  pago?: string | null;
+  /** ms de la hora pedida; null = lo antes posible */
+  programado?: number | null;
+  cupon?: { code: string; pct?: number; desc?: string } | null;
+  nota?: string | null;
+  // gestión en el POS
+  by?: string;
+  ats?: number;
+  /** clave del pedido creado al aceptarlo */
+  ok?: string;
+  motivo?: string;
+}

@@ -111,9 +111,15 @@ export const handlers: Handlers = {
       ))
     )
       return;
-    DB.multi({ orders: null, tickets: null, customers: null, closings: null, closing_orders: null, counter: 0 }).catch(
-      writeErr,
-    );
+    DB.multi({
+      orders: null,
+      tickets: null,
+      customers: null,
+      closings: null,
+      closing_orders: null,
+      pedidos_web: null,
+      counter: 0,
+    }).catch(writeErr);
     toast('Práctica limpia');
   },
   deluser: async ({ d }) => {
