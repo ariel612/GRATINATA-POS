@@ -1,0 +1,6 @@
+dist
+coverage
+public/legacy
+tests/e2e/__screenshots__
+package-lock.json
+tools
