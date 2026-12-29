@@ -18,7 +18,8 @@ import { S, V7ST, me } from './core/state';
 import { toast } from './core/toast';
 import { $, arr, esc, money, parseCLP } from './core/utils';
 import type { Filters } from './core/state';
-import type { Cfg, Customer, Dict, ModGroup, Order, Role, Ticket } from './core/types';
+import type { Cfg, Customer, Dict, ModGroup, Order, Promo, Role, Ticket } from './core/types';
+import { stationScan } from './features/station/station';
 import { DB, trySeed, writeErr } from './data/db';
 import { L } from './data/local';
 import { OFF, flush } from './data/offline';
@@ -35,15 +36,18 @@ import { mesasHTML } from './features/mesas/view';
 import { prodRows, saveCfg, saveMenu } from './features/productos/productos';
 import { SP, renderSplit } from './features/split/split';
 import { saveUsers } from './features/usuarios/usuarios';
+import { arqInput } from './features/ventas/cierre';
 import { act } from './ui/actions';
 import './ui/handlers';
 import { submitForm } from './ui/forms';
 import type { ActData } from './ui/actions';
 import { closeModal } from './ui/modal';
-import { render, softRender } from './ui/render';
+import { render, renderList, renderPanel, softRender } from './ui/render';
+import { blockedBelowPaid } from './features/orders/actions';
+import { CFGK, LROOTK } from './data/practice';
 
 try {
-  const c = JSON.parse(localStorage.gpos7_cfg || 'null');
+  const c = JSON.parse(localStorage[CFGK] || 'null');
   if (c && c.menu && c.users && c.tables)
     S.cfg = {
       menu: arr(c.menu),
@@ -52,6 +56,8 @@ try {
       mods: c.mods ? arr(c.mods) : DEF_MODS,
       riders: arr(c.riders),
       zones: c.zones ? arr(c.zones) : DEF_ZONES,
+      promos: arr(c.promos),
+      station: c.station || null,
     };
 } catch {
   /* sin efecto: se ignora */
@@ -62,7 +68,7 @@ try {
   /* sin efecto: se ignora */
 }
 try {
-  L.root = JSON.parse(localStorage.gpos7 || '{}');
+  L.root = JSON.parse(localStorage[LROOTK] || '{}');
 } catch {
   /* sin efecto: se ignora */
 }
@@ -102,10 +108,13 @@ DB.listen(CFG, (v: Partial<Cfg> | null) => {
       mods: v.mods ? arr<ModGroup>(v.mods).map((g) => ({ ...g, cats: arr(g.cats), items: arr(g.items) })) : DEF_MODS,
       riders: arr(v.riders),
       zones: v.zones ? arr(v.zones) : DEF_ZONES,
+      promos: arr<Promo>(v.promos).map((p) => ({ ...p, cats: arr(p.cats) })),
+      station: v.station || null,
     };
     S.loaded = true;
+    stationScan();
     try {
-      localStorage.gpos7_cfg = JSON.stringify(S.cfg);
+      localStorage[CFGK] = JSON.stringify(S.cfg);
     } catch {
       /* sin efecto: se ignora */
     }
@@ -134,8 +143,19 @@ DB.listen('customers', (v: Dict<Customer> | null) => {
   S.customers = v || {};
 });
 DB.listen('tickets', (v: Dict<Ticket> | null) => {
-  S.tickets = v || {};
-  const n = Object.keys(S.tickets).length;
+  const nv = v || {};
+  // aviso a garzones/caja cuando cocina marca una comanda como lista
+  if (RT.prevTS && S.user && me().role !== 'cocina')
+    for (const [tk, t] of Object.entries(nv))
+      if (t && !t.kind && t.status === 'listo' && RT.prevTS[tk] && RT.prevTS[tk] !== 'listo') {
+        toast('🔔 Listo en cocina: ' + t.where + ' (#' + t.num + ')', 6000);
+        beep();
+        setTimeout(beep, 450);
+      }
+  RT.prevTS = Object.fromEntries(Object.entries(nv).map(([k, t]) => [k, t && t.status]));
+  S.tickets = nv;
+  stationScan();
+  const n = Object.values(S.tickets).filter((t) => !t.kind).length;
   if (RT.lastT >= 0 && n > RT.lastT && S.user && S.mod === 'cocina') beep();
   RT.lastT = n;
   softRender();
@@ -238,6 +258,49 @@ document.addEventListener('change', (e) => {
   if (t.dataset.f !== undefined) {
     S.f[t.dataset.f as keyof Filters] = t.value;
     render();
+  }
+  if (t.dataset.promo) {
+    const k = S.sel && S.sel.k,
+      o = k ? S.orders[k] : undefined;
+    if (!o || !k) return;
+    const p = arr(S.cfg.promos).find((x) => x.id === t.value);
+    const np: Promo | null = p ? { id: p.id, name: p.name, pct: +p.pct, cats: arr(p.cats) } : null;
+    if (blockedBelowPaid(o, { ...o, promo: np })) {
+      t.value = o.promo ? o.promo.id : '';
+      return;
+    }
+    DB.multi({ ['orders/' + k + '/promo']: np }).catch(writeErr);
+    o.promo = np;
+    renderPanel();
+    renderList();
+  }
+  if (t.dataset.pr) {
+    const p = arr(S.cfg.promos)[Number(t.dataset.i)];
+    if (!p) return;
+    if (t.dataset.pr === 'pct') {
+      const v = parseCLP(t.value);
+      if (!(v > 0 && v <= 100)) {
+        t.value = String(p.pct);
+        toast('Porcentaje inválido: de 1 a 100');
+        return;
+      }
+      p.pct = v;
+    } else if (t.dataset.pr === 'cats')
+      p.cats = t.value
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+    else {
+      if (!t.value.trim()) return;
+      p.name = t.value.trim();
+    }
+    saveCfg('promos');
+    toast('Guardado', 900);
+  }
+  if (t.id === 'phere') {
+    if (t.value === 'auto') localStorage.removeItem('gpos_printhere');
+    else localStorage.gpos_printhere = t.value;
+    toast('Guardado en este equipo', 1200);
   }
   if (t.name === 'wamode') {
     localStorage.gpos_wa = t.value;
@@ -425,6 +488,8 @@ document.addEventListener('input', (e) => {
         i.setSelectionRange(i.value.length, i.value.length);
       }
     }, 600);
+  } else if (t.id === 'arqF' || t.id === 'arqC') {
+    arqInput(t.id, t.value);
   } else if (t.id === 'pamt') {
     // se guarda tal cual: addPay valida (antes se borraba el signo y −500 pasaba como 500)
     P.amt = t.value;

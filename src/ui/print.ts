@@ -2,8 +2,8 @@ import { RT } from '../core/runtime';
 import { me } from '../core/state';
 import { $, arr, dtStr, esc, money } from '../core/utils';
 import { addr } from '../domain/customers';
-import { disc, lineAmt, live, remaining, sub, total, whereOf } from '../domain/orders';
-import type { Client, Item, Order, Part, Ticket } from '../core/types';
+import { disc, lineAmt, live, promoDisc, remaining, sub, total, whereOf } from '../domain/orders';
+import type { Client, Item, Order, Part, Ticket, TicketItem } from '../core/types';
 
 /* Tickets térmicos 80 mm: el HTML se pinta en #ticket y se imprime con window.print(). */
 
@@ -49,6 +49,20 @@ export function cancelHTML(o: Order, i: Item, reason: string): string {
     '<hr><div class="c">&nbsp;</div>'
   );
 }
+/** Aviso de anulación para la estación de impresión (mismo formato que cancelHTML). */
+export function voidHTML(t: Pick<Ticket, 'num' | 'where' | 'by' | 'ts'>, its: TicketItem[]): string {
+  return (
+    TH('*** ANULAR ***') +
+    `<div class="r big"><span>#${esc(t.num)}</span><span>${esc(t.where.toUpperCase())}</span></div><div>${dtStr(t.ts)} · ${esc(t.by)}</div><hr>` +
+    its
+      .map(
+        (i) =>
+          `<div class="big">❌ ${i.qty} x ${esc(i.name)}</div>${i.reason ? `<div class="nt">» ${esc(i.reason)}</div>` : ''}`,
+      )
+      .join('') +
+    '<hr><div class="c">&nbsp;</div>'
+  );
+}
 export function receiptHTML(o: Order, pre = false): string {
   const c: Client = o.client || {};
   const its = live(o);
@@ -64,7 +78,12 @@ export function receiptHTML(o: Order, pre = false): string {
       )
       .join('') +
     '<hr>' +
-    (disc(o) || o.fee ? `<div class="r"><span>Subtotal</span><span>${money(sub(o))}</span></div>` : '') +
+    (disc(o) || o.fee || promoDisc(o)
+      ? `<div class="r"><span>Subtotal</span><span>${money(sub(o))}</span></div>`
+      : '') +
+    (promoDisc(o) && o.promo
+      ? `<div class="r"><span>${esc(o.promo.name)} -${o.promo.pct}%</span><span>-${money(promoDisc(o))}</span></div>`
+      : '') +
     (disc(o) ? `<div class="r"><span>Descuento ${o.disc}%</span><span>-${money(disc(o))}</span></div>` : '') +
     (o.fee ? `<div class="r"><span>Envío</span><span>${money(o.fee)}</span></div>` : '') +
     `<div class="r big"><span>TOTAL</span><span>${money(total(o))}</span></div>` +

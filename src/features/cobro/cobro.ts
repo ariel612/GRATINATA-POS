@@ -6,7 +6,7 @@ import { live, mesaLabel, oItems, open, paidSum, partsOf, remaining, total } fro
 import { sendComanda } from '../orders/actions';
 import { finishPart } from '../split/split';
 import { closeModal, modal } from '../../ui/modal';
-import { partHTML, printTicket, receiptHTML } from '../../ui/print';
+import { printDoc } from '../station/station';
 import { render } from '../../ui/render';
 import type { Pay, Part, Writes } from '../../core/types';
 
@@ -186,12 +186,14 @@ export function finishClose(): void {
       (change ? ' · Vuelto ' + money(change) : ''),
     3500,
   );
-  if (pr)
-    printTicket(
-      prev.length
-        ? partHTML(o, { amount: tot - tip, tip, pays: P.pays, change, desc: 'Saldo final' }, prev.length + 1)
-        : receiptHTML(o),
-    );
+  if (pr) {
+    if (prev.length)
+      printDoc('part', P.k, o, {
+        rec: { amount: tot - tip, tip, pays: P.pays, change, desc: 'Saldo final', ts },
+        n: prev.length + 1,
+      });
+    else printDoc('rec', P.k, o);
+  }
   if (o.type === 'mesa') S.sel = null;
   render();
 }

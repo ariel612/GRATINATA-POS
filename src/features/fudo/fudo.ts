@@ -1,5 +1,6 @@
 import { arr, esc, money } from '../../core/utils';
 import { DB } from '../../data/db';
+import { toast } from '../../core/toast';
 import { kvList, opt, rankHTML } from '../ventas/views';
 import { render } from '../../ui/render';
 import type { Dict } from '../../core/types';
@@ -47,6 +48,10 @@ export const H = {
   q: '',
   sel: null as number | null,
   lim: 200,
+  /** mostrar la comparación con el año anterior */
+  cmp: false,
+  /** años que se están cargando (para comparar) */
+  ld: {} as Dict<boolean>,
   /** debounce de la búsqueda */
   qt: undefined as ReturnType<typeof setTimeout> | undefined,
 };
@@ -136,6 +141,51 @@ export function hStats(list: FudoEntry[]) {
   s.rank = Object.values(rank).sort((a, b) => b.qty - a.qty);
   return s;
 }
+/** Carga un año sin cambiar el año seleccionado (para comparar). */
+export async function hFetch(y: string): Promise<void> {
+  if (H.cache[y] || H.ld[y]) return;
+  H.ld[y] = true;
+  try {
+    const v = await DB.get('historico/' + y, 0, 90000);
+    H.cache[y] = arr(v)
+      .filter((r): r is FudoRow => Array.isArray(r) && r.length >= 17)
+      .map((r) => ({ r, d: hDate(r[11]) }));
+  } catch {
+    toast('No se pudo cargar ' + y);
+  }
+  H.ld[y] = false;
+  render();
+}
+/** Mismo rango de fechas, tipo y pago, en el año anterior. */
+export function hPrevFiltered(py: string): FudoEntry[] {
+  const sh = (d: string) => py + d.slice(4);
+  const f = sh(H.from),
+    to = sh(H.to);
+  return (H.cache[py] || []).filter(
+    ({ r, d }) => d >= f && d <= to && (!H.type || r[1] === H.type) && (!H.pay || (r[6] || 'Sin pago').includes(H.pay)),
+  );
+}
+export function cmpHTML(s: ReturnType<typeof hStats>): string {
+  const py = String(+(H.year || 0) - 1);
+  if (!H.cmp)
+    return `<div style="margin:-8px 0 14px"><button class="btn sm" data-act="hcmp">📈 Comparar con ${py}</button></div>`;
+  if (+py < 2024)
+    return `<div class="card">No hay datos de ${py} para comparar. <button class="btn sm" data-act="hcmp">Ocultar</button></div>`;
+  if (!H.cache[py]) {
+    hFetch(py);
+    return `<div class="card">Cargando ${py} para comparar…</div>`;
+  }
+  const p = hStats(hPrevFiltered(py));
+  const n = (x: number) => x.toLocaleString('es-CL');
+  const row = (lab: string, a: number, b: number, fmt: (x: number) => string) => {
+    const ch = b ? ((a - b) / b) * 100 : null;
+    return `<tr class="b-gray" style="cursor:default"><td>${lab}</td><td class="amt">${fmt(a)}</td><td class="amt">${fmt(b)}</td><td class="amt" style="color:${ch == null ? '#888' : ch >= 0 ? '#2c9c5a' : '#c0392b'}">${ch == null ? '—' : (ch >= 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(1) + ' %'}</td></tr>`;
+  };
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${H.year} vs ${py} · mismas fechas (${H.from.slice(8)}/${H.from.slice(5, 7)} al ${H.to.slice(8)}/${H.to.slice(5, 7)})</b><button class="btn sm" data-act="hcmp">Ocultar</button></div>
+ <table class="t" style="margin-top:8px"><thead><tr><th></th><th>${H.year}</th><th>${py}</th><th>Variación</th></tr></thead><tbody>
+ ${row('Ventas', s.n, p.n, n)}${row('Total', s.tot, p.tot, money)}${row('Promedio por venta', s.n ? s.tot / s.n : 0, p.n ? p.tot / p.n : 0, money)}${row('Personas (mesas)', s.ppl, p.ppl, n)}${row('Promedio por persona', s.ppl ? s.mesaT / s.ppl : 0, p.ppl ? p.mesaT / p.ppl : 0, money)}${row('Propinas', s.tip, p.tip, money)}${row('Delivery', s.byT['Delivery'] || 0, p.byT['Delivery'] || 0, money)}</tbody></table>
+ ${H.year === '2026' && H.to > '2026-11-28' ? '<small style="color:#888">El histórico de 2026 llega hasta el 28/11.</small>' : ''}</div>`;
+}
 export function barsHTML(vals: number[], labels: string[]): string {
   const mx = Math.max(1, ...vals);
   return `<div style="display:flex;gap:6px;align-items:flex-end;height:150px;padding-top:10px">${vals.map((v, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="${labels[i]}: ${money(v)}"><small style="font-size:10px;color:#777;white-space:nowrap">${v ? Math.round((v / 1e6) * 10) / 10 + 'M' : ''}</small><div style="width:100%;background:var(--g);height:${(v / mx) * 100}%;min-height:${v ? 2 : 0}px;border-radius:2px 2px 0 0"></div><small style="margin-top:4px">${labels[i]}</small></div>`).join('')}</div>`;
@@ -171,7 +221,7 @@ export function fudoHTML(): string {
  )}</select></label>
  <label>Medio de pago<select data-h="pay">${opt([['', 'Todos'], ...pays.map((p) => [p, p])], H.pay)}</select></label><button class="btn sm" data-act="hcsvf">⬇ CSV</button></div>
  <div class="kp"><div><small>Ventas</small><b>${s.n.toLocaleString('es-CL')}</b></div><div><small>Total</small><b>${money(s.tot)}</b></div><div><small>Promedio por venta</small><b>${money(s.n ? s.tot / s.n : 0)}</b></div><div><small>Personas (mesas)</small><b>${s.ppl.toLocaleString('es-CL')}</b></div><div><small>Promedio por persona</small><b>${money(s.ppl ? s.mesaT / s.ppl : 0)}</b></div><div><small>Propinas</small><b>${money(s.tip)}</b></div><div><small>Descuentos</small><b>${money(s.disc)}</b></div><div><small>Envíos</small><b>${money(s.fee)}</b></div><div><small>Anuladas</small><b>${s.anul}</b></div></div>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px"><div class="card"><b>Ventas por mes</b>${barsHTML(s.byM, MES)}</div><div class="card"><b>Ventas por día de la semana</b>${barsHTML(
+ ${cmpHTML(s)}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px"><div class="card"><b>Ventas por mes</b>${barsHTML(s.byM, MES)}</div><div class="card"><b>Ventas por día de la semana</b>${barsHTML(
    [1, 2, 3, 4, 5, 6, 0].map((i) => s.byW[i]),
    ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
  )}</div>

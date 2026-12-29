@@ -6,6 +6,7 @@ import type { Writes } from '../core/types';
 import { writeErr } from './db';
 import { fb } from './firebase';
 import { softRender } from '../ui/render';
+import { LS, PX } from './practice';
 
 /* ===== Guardado sin internet =====
    cache: última copia conocida de los datos (para abrir sin internet)
@@ -26,8 +27,8 @@ export const OFF = {
   flight: new Set<string>(),
 };
 /** Claves de localStorage (contrato: no cambiar). */
-export const OB = 'gpos_outbox',
-  CK = (p: string) => 'gpos_cache_' + p;
+export const OB = 'gpos_outbox' + LS,
+  CK = (p: string) => 'gpos_cache_' + (LS ? 'P_' : '') + p;
 
 export const readJSON = <T>(k: string, d: T): T => {
   try {
@@ -74,7 +75,7 @@ export function send(e: OutboxEntry): Promise<void> {
   if (OFF.flight.has(e.id)) return Promise.resolve();
   OFF.flight.add(e.id);
   return fb()
-    .D.update(fb().D.ref(fb().db), e.w)
+    .D.update(fb().D.ref(fb().db), PX(e.w))
     .then(
       () => {
         OFF.flight.delete(e.id);
@@ -96,7 +97,7 @@ export function send(e: OutboxEntry): Promise<void> {
 /** Escribe en Firebase pasando por el outbox (salvo `volatile`, que no se reintenta). */
 export function write(paths: Writes, volatile?: boolean): Promise<void> {
   const w: Writes = clean(paths);
-  if (volatile) return fb().D.update(fb().D.ref(fb().db), w);
+  if (volatile) return fb().D.update(fb().D.ref(fb().db), PX(w));
   const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), w };
   keepLocal(OB, [...outbox(), e]);
   const p = send(e);

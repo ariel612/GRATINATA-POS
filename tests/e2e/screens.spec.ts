@@ -39,6 +39,12 @@ test.describe('capturas (legacy = referencia)', () => {
     ['ventas', 'cierre'],
   ] as const) {
     test(`${mod}-${sub}`, async ({ app, page }) => {
+      // Pantallas que cambian a propósito en la app (pestaña "Listas de precios"; arqueo y propinas
+      // por usuario en el cierre): se prueban en mejoras.spec.ts; legacy sigue generando la referencia.
+      test.skip(
+        test.info().project.name === 'app' && ['productos-lista', 'ventas-cierre'].includes(`${mod}-${sub}`),
+        'pantalla con funciones nuevas',
+      );
       await app.login();
       await app.goto(mod, sub);
       await expect(page).toHaveScreenshot(`${mod}-${sub}.png`);

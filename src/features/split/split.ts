@@ -2,10 +2,10 @@ import { S, me } from '../../core/state';
 import { toast } from '../../core/toast';
 import { arr, esc, money } from '../../core/utils';
 import { DB, writeErr } from '../../data/db';
-import { live, paidSum, partsOf, remaining, total, unitP } from '../../domain/orders';
+import { live, paidSum, partsOf, promoFactor, remaining, total, unitP } from '../../domain/orders';
 import { P, openClose } from '../cobro/cobro';
 import { closeModal, modal } from '../../ui/modal';
-import { partHTML, printTicket } from '../../ui/print';
+import { printDoc } from '../station/station';
 import { render, renderPanel } from '../../ui/render';
 import type { Item, Order, Part, Writes } from '../../core/types';
 
@@ -39,7 +39,7 @@ export function renderSplit(): void {
   if (!o) return closeModal();
   const free = live(o).filter((i) => !i.paid);
   const f = 1 - (o.disc || 0) / 100;
-  const selSum = Math.round(free.reduce((a, i) => a + (SP.sel[i.ik] || 0) * unitP(i), 0) * f);
+  const selSum = Math.round(free.reduce((a, i) => a + (SP.sel[i.ik] || 0) * unitP(i) * promoFactor(o, i), 0) * f);
   const eqDone = partsOf(o).filter((p) => p.kind === 'eq').length;
   const left = Math.max(1, SP.n - eqDone);
   const each = Math.ceil(remaining(o) / left);
@@ -76,7 +76,9 @@ export function splitGo(): void {
     const free = live(o).filter((i) => !i.paid);
     const pick = free.filter((i) => SP.sel[i.ik]).map((i) => ({ ik: i.ik, q: Math.min(i.qty, SP.sel[i.ik]) }));
     if (!pick.length) return;
-    let amount = Math.round(pick.reduce((a, p) => a + p.q * unitP(o.items[p.ik]), 0) * f);
+    let amount = Math.round(
+      pick.reduce((a, p) => a + p.q * unitP(o.items[p.ik]) * promoFactor(o, o.items[p.ik]), 0) * f,
+    );
     const all = free.every((i) => (SP.sel[i.ik] || 0) >= i.qty);
     if (all || amount > rem) amount = rem;
     openClose(k, {
@@ -138,7 +140,7 @@ export function finishPart(o: Order, amount: number, change: number, pr: boolean
   DB.multi(w).catch(writeErr);
   closeModal();
   const n = partsOf(o).length;
-  if (pr) printTicket(partHTML(o, rec, n));
+  if (pr) printDoc('part', k, o, { rec, n });
   if (remaining(o) <= 0) {
     const prev = partsOf(o);
     const ts2 = Date.now();

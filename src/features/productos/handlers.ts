@@ -7,6 +7,12 @@ import { ask, confirmBox } from '../../ui/modal';
 import { render } from '../../ui/render';
 import { saveCfg, saveMenu } from './productos';
 
+const splitCats = (s: string): string[] =>
+  String(s || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+
 /** Acciones data-act de productos. */
 export const handlers: Handlers = {
   addzone2: async () => {
@@ -32,6 +38,35 @@ export const handlers: Handlers = {
     ];
     saveCfg('zones');
     render();
+  },
+  addpromo: async () => {
+    const r = await ask(
+      'Nueva lista de precios',
+      [
+        { id: 'n', label: 'Nombre (ej: PROMO 25 %)' },
+        { id: 'p', label: 'Descuento %', num: true },
+        { id: 'c', label: 'Categorías (separadas por coma; vacío = todo el menú)', ph: 'Pizzas' },
+      ],
+      'Crear',
+    );
+    if (!r || !r.n.trim()) return;
+    const pct = parseCLP(r.p);
+    if (!(pct > 0 && pct <= 100)) return toast('Porcentaje inválido: de 1 a 100');
+    if (!canEdit()) return;
+    S.cfg.promos = [
+      ...arr(S.cfg.promos),
+      { id: 'p' + Date.now().toString(36), name: r.n.trim(), pct, cats: splitCats(r.c) },
+    ];
+    saveCfg('promos');
+    render();
+  },
+  delpromo: async ({ d }) => {
+    const p = arr(S.cfg.promos)[+d.i];
+    if (p && (await confirmBox('¿Eliminar <b>' + esc(p.name) + '</b>?', 'Eliminar', true))) {
+      S.cfg.promos = arr(S.cfg.promos).filter((_, i) => i !== +d.i);
+      saveCfg('promos');
+      render();
+    }
   },
   delzone: async ({ d }) => {
     const z = arr(S.cfg.zones)[+d.i];

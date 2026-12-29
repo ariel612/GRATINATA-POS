@@ -32,6 +32,7 @@ export const MODS: Record<string, { t: string; subs: Sub[] }> = {
       ['lista', 'Productos'],
       ['adicionales', 'Adicionales'],
       ['zonas', 'Zonas de envío'],
+      ['promos', 'Listas de precios'],
     ],
   },
   usuarios: {
@@ -39,6 +40,7 @@ export const MODS: Record<string, { t: string; subs: Sub[] }> = {
     subs: [
       ['lista', 'Usuarios'],
       ['repartidores', 'Repartidores'],
+      ['equipo', 'Este equipo'],
     ],
   },
 };
@@ -50,7 +52,7 @@ export const ROLE: Record<Role, Record<string, Access>> = {
     productos: 1,
     usuarios: 1,
   },
-  caja: { rest: 1, cocina: 1, ventas: ['historial', 'ranking', 'fudo'], usuarios: ['repartidores'] },
+  caja: { rest: 1, cocina: 1, ventas: ['historial', 'ranking', 'fudo'], usuarios: ['repartidores', 'equipo'] },
   cocina: { cocina: 1 },
 };
 export const modsFor = (): string[] => Object.keys(MODS).filter((m) => S.user && ROLE[me().role][m]);

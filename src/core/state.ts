@@ -24,6 +24,16 @@ export interface ClosingSummary {
   byPay: Dict<number>;
   /** ranking de productos (top 30) */
   top: { name: string; pid?: number; qty: number; amt: number }[];
+  /** propinas por usuario que atendió */
+  tipBy?: Dict<number>;
+  /** arqueo de efectivo (si se hizo) */
+  arqueo?: Arqueo | null;
+}
+export interface Arqueo {
+  fondo: number;
+  contado: number;
+  esperado: number;
+  dif: number;
 }
 export type Closing = ClosingSummary & { k: string };
 
