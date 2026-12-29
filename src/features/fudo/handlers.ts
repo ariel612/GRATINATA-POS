@@ -5,6 +5,10 @@ import { H, HT, hFiltered, hLoad } from './fudo';
 
 /** Acciones data-act de fudo. */
 export const handlers: Handlers = {
+  hcmp: () => {
+    H.cmp = !H.cmp;
+    render();
+  },
   hretry: () => {
     if (H.year) hLoad(H.year);
   },

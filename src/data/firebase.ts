@@ -1,4 +1,4 @@
-import { FIREBASE_CFG } from '../config/firebase';
+import { APPCHECK_SITE_KEY, FIREBASE_CFG } from '../config/firebase';
 import { RT } from '../core/runtime';
 import { S } from '../core/state';
 import { withTO } from '../core/utils';
@@ -40,6 +40,17 @@ export async function initFirebase(): Promise<void> {
       10000,
     );
     const app = A.initializeApp(FIREBASE_CFG);
+    if (APPCHECK_SITE_KEY) {
+      try {
+        const AC = await withTO(import('firebase/app-check'), 8000);
+        AC.initializeAppCheck(app, {
+          provider: new AC.ReCaptchaV3Provider(APPCHECK_SITE_KEY),
+          isTokenAutoRefreshEnabled: true,
+        });
+      } catch (e) {
+        console.warn('App Check no disponible', e);
+      }
+    }
     RT.FB = { A, Au, D, app, auth: Au.getAuth(app), db: D.getDatabase(app) };
     S.mode = 'firebase';
     try {

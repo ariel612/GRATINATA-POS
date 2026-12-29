@@ -360,3 +360,13 @@ table.t {
   font-weight: 700;
   text-align: right;
 }
+
+/* franja del modo práctica */
+.prac {
+  background: #f5a623;
+  color: #222;
+  padding: 7px 14px;
+  font-weight: 700;
+  text-align: center;
+  flex: none;
+}

@@ -6,9 +6,10 @@ import { mesaOrder } from '../../domain/orders';
 import { canEdit } from '../../domain/permissions';
 import { ask } from '../../ui/modal';
 import { render } from '../../ui/render';
+import { CFGK } from '../../data/practice';
 
 export function saveTables(): void {
-  localStorage.gpos7_cfg = JSON.stringify(S.cfg);
+  localStorage[CFGK] = JSON.stringify(S.cfg);
   DB.set(CFG + '/tables', S.cfg.tables).catch(writeErr);
 }
 export async function editTable(id: string): Promise<void> {

@@ -59,6 +59,23 @@ export interface Rider {
   phone?: string;
 }
 
+/** Lista de precios (promoción): % de descuento en ciertas categorías (vacío = todas). */
+export interface Promo {
+  id: string;
+  name: string;
+  pct: number;
+  cats: string[];
+}
+
+/** Equipo que imprime todo lo que llega (PC del local con la impresora). */
+export interface Station {
+  /** código del equipo (deviceTag) */
+  dev: string;
+  name: string;
+  /** desde cuándo es estación: no imprime comandas anteriores */
+  ts: number;
+}
+
 export interface Cfg {
   menu: MenuItem[];
   users: User[];
@@ -66,6 +83,8 @@ export interface Cfg {
   mods: ModGroup[];
   riders: Rider[];
   zones: Zone[];
+  promos?: Promo[];
+  station?: Station | null;
 }
 
 export interface Extra {
@@ -157,6 +176,10 @@ export interface Order {
   void?: boolean;
   voidBy?: string;
   voidTs?: number;
+  /** cuándo pidió la cuenta (estado Pagando) */
+  payTs?: number | null;
+  /** lista de precios aplicada */
+  promo?: Promo | null;
 }
 export type OrderK = Order & { k: string };
 
@@ -169,7 +192,11 @@ export interface TicketItem {
   ext: string[];
   /** el ítem se canceló después de enviarse: cocina lo ve tachado */
   canceled?: boolean;
+  /** motivo de la cancelación (para el aviso impreso) */
+  reason?: string;
 }
+/** Documento que la estación de impresión debe imprimir (no es una comanda de cocina). */
+export type DocType = 'pre' | 'rec' | 'part';
 export interface Ticket {
   /** clave de la orden */
   ok: string;
@@ -181,6 +208,14 @@ export interface Ticket {
   by: string;
   note: string;
   items: TicketItem[];
+  /** sin kind = comanda de cocina; 'void' = aviso de anulación; 'doc' = precuenta/ticket/pago parcial */
+  kind?: 'void' | 'doc';
+  /** ms en que se imprimió (0 = pendiente para la estación de impresión) */
+  printed?: number;
+  dt?: DocType;
+  /** pago parcial a imprimir (dt = 'part') */
+  rec?: Partial<Part> & Pick<Part, 'amount'>;
+  n?: number;
 }
 
 /** Escritura multi-ruta: { 'orders/abc/status': 'cerrada', ... } */

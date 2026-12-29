@@ -23,7 +23,7 @@ export function beep(): void {
 export function cocinaHTML(): string {
   const ts = Object.entries(S.tickets)
     .map(([k, t]) => ({ ...t, k }))
-    .filter((t) => t.status !== 'entregado')
+    .filter((t) => t.status !== 'entregado' && !t.kind)
     .sort((a, b) => a.ts - b.ts);
   const nx: Record<Ticket['status'], [Ticket['status'], string]> = {
     nuevo: ['preparando', '▶ Preparar'],

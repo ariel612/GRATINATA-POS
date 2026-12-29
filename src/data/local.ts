@@ -1,4 +1,5 @@
 import { clean } from '../core/utils';
+import { LROOTK } from './practice';
 
 type Json = unknown;
 type Node = Record<string, Json>;
@@ -32,7 +33,7 @@ export function lset(p: string, v: Json): void {
 /** Persiste en localStorage y notifica a los suscriptores. */
 export function lnotify(): void {
   try {
-    localStorage.gpos7 = JSON.stringify(L.root);
+    localStorage[LROOTK] = JSON.stringify(L.root);
   } catch {
     /* memoria llena: se mantiene en memoria */
   }

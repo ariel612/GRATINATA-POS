@@ -29,4 +29,6 @@ export const RT = {
     moved: boolean;
   },
   saving: false,
+  /** último estado visto de cada comanda (para avisar cuando pasa a "listo") */
+  prevTS: null as Record<string, string> | null,
 };

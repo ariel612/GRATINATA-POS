@@ -8,9 +8,10 @@ import { H, fudoHTML, fudoPanel } from '../features/fudo/fudo';
 import { loginHTML } from '../features/login/view';
 import { mesasHTML } from '../features/mesas/view';
 import { panelHTML } from '../features/panel/view';
-import { modsHTML, productosHTML, zonesHTML } from '../features/productos/productos';
+import { modsHTML, productosHTML, promosHTML, zonesHTML } from '../features/productos/productos';
+import { PRAC } from '../data/practice';
 import { deliveryHTML, mostradorHTML } from '../features/rest/lists';
-import { ridersHTML, usuariosHTML } from '../features/usuarios/usuarios';
+import { equipoHTML, ridersHTML, usuariosHTML } from '../features/usuarios/usuarios';
 import { cierreHTML, cierresHTML } from '../features/ventas/cierre';
 import { historialHTML, rankingHTML, ventaPanel } from '../features/ventas/views';
 import { restoreDraft, saveDraft } from './drafts';
@@ -50,7 +51,7 @@ export function render() {
   const subs = subsFor(S.mod);
   if (!subs.find((s) => s[0] === S.sub)) S.sub = subs[0][0];
   const [sc, sl] = status();
-  const nT = Object.values(S.tickets).filter((t) => t.status === 'nuevo').length;
+  const nT = Object.values(S.tickets).filter((t) => t.status === 'nuevo' && !t.kind).length;
   let banner = '';
   if (S.mode === 'firebase' && (/permission/i.test(S.netErr) || (S.authErr && S.conn)))
     banner = `<div class="banner"><b>Firebase rechazó el acceso.</b> En la consola de Firebase: (1) Authentication → Método de acceso → habilita <b>Anónimo</b>. (2) Realtime Database → Reglas → pega <code>{"rules":{".read":"auth != null",".write":"auth != null"}}</code> y publica.${S.authErr ? ' Detalle: ' + esc(S.authErr) : ''}</div>`;
@@ -66,7 +67,7 @@ export function render() {
   app.innerHTML = `<div class="top"><div class="lg"><b>GRATI<br>NATA</b></div><div class="ic">${mods.map((m) => `<button class="${S.mod === m ? 'on' : ''}" title="${MODS[m].t}" aria-label="${MODS[m].t}" data-act="mod" data-v="${m}">${svg(m)}${m === 'cocina' && nT ? `<span class="bd">${nT}</span>` : ''}</button>`).join('')}</div>
  <div class="rt"><span class="sq" title="${sl}"><i class="dot ${sc}"></i><span>${sl}</span></span><button class="sq" data-act="logout" title="Cerrar sesión" aria-label="Cerrar sesión de ${esc(me().name)}">👤 <span>${esc(me().name)}</span></button></div></div>
  <div class="subn">${subs.map((s) => `<button class="${S.sub === s[0] ? 'on' : ''}" data-act="sub" data-v="${s[0]}">${s[1]}</button>`).join('')}${S.mod === 'rest' && S.sub === 'mesas' ? `<div class="srch">⌕<input id="tq" placeholder="Ir a mesa" value="${esc(S.tq)}"></div>` : ''}</div>
- ${banner}<div class="split" id="split">${safeBody()}</div>`;
+ ${PRAC ? '<div class="prac">🧪 MODO PRÁCTICA: estos pedidos no son reales y no afectan las ventas</div>' : ''}${banner}<div class="split" id="split">${safeBody()}</div>`;
   restoreDraft();
   scrollers().forEach((x, i) => {
     if (tops[i]) x.scrollTop = tops[i];
@@ -96,8 +97,11 @@ export function bodyHTML() {
       ? `<div class="L">${modsHTML()}</div>`
       : S.sub === 'zonas'
         ? `<div class="L">${zonesHTML()}</div>`
-        : productosHTML();
-  if (S.mod === 'usuarios') return `<div class="L">${S.sub === 'repartidores' ? ridersHTML() : usuariosHTML()}</div>`;
+        : S.sub === 'promos'
+          ? `<div class="L">${promosHTML()}</div>`
+          : productosHTML();
+  if (S.mod === 'usuarios')
+    return `<div class="L">${S.sub === 'repartidores' ? ridersHTML() : S.sub === 'equipo' ? equipoHTML() : usuariosHTML()}</div>`;
   return '';
 }
 export function renderList() {

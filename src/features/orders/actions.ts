@@ -6,6 +6,7 @@ import { DB, nextNum, writeErr } from '../../data/db';
 import { belowPaid, oItems, open, paidSum, whereOf } from '../../domain/orders';
 import { canEdit } from '../../domain/permissions';
 import { kitchenHTML, printTicket } from '../../ui/print';
+import { localPrint } from '../station/station';
 import { renderList, renderPanel } from '../../ui/render';
 import type { Item, MenuItem, Order, OrderType, Ticket, Writes } from '../../core/types';
 
@@ -82,7 +83,9 @@ export function sendComanda(k: string, print = true): boolean {
   if (!us.length) return false;
   const tk = DB.key('tickets');
   const ts = Date.now();
+  const lp = print && localPrint();
   const t: Ticket = {
+    printed: lp ? ts : 0,
     ok: k,
     num: o.num,
     where: whereOf(o),
@@ -99,8 +102,12 @@ export function sendComanda(k: string, print = true): boolean {
     o.items[i.ik].sent = true;
   });
   DB.multi(w).catch(writeErr);
-  if (print) printTicket(kitchenHTML(t));
-  toast('Comanda enviada a cocina');
+  if (lp) printTicket(kitchenHTML(t));
+  toast(
+    lp || !S.cfg.station
+      ? 'Comanda enviada a cocina'
+      : 'Comanda enviada · se imprime en ' + (S.cfg.station.name || 'la estación'),
+  );
   renderPanel();
   return true;
 }

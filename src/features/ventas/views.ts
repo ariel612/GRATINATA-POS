@@ -118,5 +118,5 @@ export function rankingHTML(): string {
   );
   const cats = [...new Set(S.cfg.menu.map((m) => m.cat))];
   return `<div class="pg">${filtersHTML(false)}<div class="card" style="border-top:0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:15px">Productos más vendidos</b><select data-f="cat" style="padding:6px;border:1px solid #ccc;border-radius:3px"><option value="">Todas las categorías</option>${cats.map((c) => `<option ${F.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>${rankHTML(st.rank)}</div>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px"><div class="card"><b>Por tipo de venta</b>${kvList(stats(os).byType, typeLabel)}</div><div class="card"><b>Por medio de pago</b> <small style="color:#888">(incluye propinas)</small>${kvList(stats(os).byPay)}</div></div></div>`;
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px"><div class="card"><b>Por tipo de venta</b>${kvList(stats(os).byType, typeLabel)}</div><div class="card"><b>Por medio de pago</b> <small style="color:#888">(incluye propinas)</small>${kvList(stats(os).byPay)}</div><div class="card"><b>Propinas por usuario</b>${kvList(stats(os).tipBy)}</div></div></div>`;
 }

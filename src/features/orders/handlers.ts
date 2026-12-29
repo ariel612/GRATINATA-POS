@@ -1,14 +1,15 @@
 import { S, me } from '../../core/state';
 import { toast } from '../../core/toast';
-import type { Dict, OrderType } from '../../core/types';
+import type { Dict, OrderType, Ticket } from '../../core/types';
 import { $, arr, money, parseCLP } from '../../core/utils';
 import { DB, writeErr } from '../../data/db';
-import { oItems, open } from '../../domain/orders';
+import { oItems, open, whereOf } from '../../domain/orders';
 import type { Handlers } from '../../ui/actions';
 import { dropDraft } from '../../ui/drafts';
 import type { AskField } from '../../ui/modal';
 import { ask, confirmBox } from '../../ui/modal';
-import { cancelHTML, printTicket, receiptHTML } from '../../ui/print';
+import { cancelHTML, printTicket } from '../../ui/print';
+import { localPrint, printDoc } from '../station/station';
 import { cancelInTickets } from '../../domain/tickets';
 import { render, renderList, renderPanel } from '../../ui/render';
 import { selOrder } from '../panel/view';
@@ -131,8 +132,24 @@ export const handlers: Handlers = {
         ['orders/' + k + '/items/' + d.ik + '/cby']: me().name,
         ...cancelInTickets(S.tickets, d.ik),
       }).catch(writeErr);
-      // aviso impreso para cocina
-      printTicket(cancelHTML(o, i, r.r));
+      // aviso impreso para cocina: aquí o en la estación de impresión
+      const lp = localPrint();
+      const vk = DB.key('tickets');
+      const vt: Ticket = {
+        kind: 'void',
+        ok: k as string,
+        num: o.num,
+        where: whereOf(o),
+        people: o.people || null,
+        ts: Date.now(),
+        status: 'entregado',
+        by: me().name,
+        note: '',
+        items: [{ qty: i.qty, name: i.name, note: '', ext: arr(i.ext).map((e) => e.n), reason: r.r }],
+        printed: lp ? Date.now() : 0,
+      };
+      DB.multi({ ['tickets/' + vk]: vt }).catch(writeErr);
+      if (lp) printTicket(cancelHTML(o, i, r.r));
     }
   },
   send: ({ k }) => {
@@ -142,16 +159,19 @@ export const handlers: Handlers = {
     if (!o || !k) return;
     {
       const ns = o.status === 'pagando' ? 'en_curso' : 'pagando';
-      DB.multi({ ['orders/' + k + '/status']: ns }).catch(writeErr);
+      DB.multi({
+        ['orders/' + k + '/status']: ns,
+        ['orders/' + k + '/payTs']: ns === 'pagando' ? Date.now() : null,
+      }).catch(writeErr);
       if (ns === 'pagando') {
         if (oItems(o).some((i) => !i.sent && !i.canceled)) sendComanda(k);
-        printTicket(receiptHTML(o, true));
+        printDoc('pre', k, o);
         toast('Precuenta impresa · estado Pagando');
       }
     }
   },
-  precuenta: ({ o }) => {
-    if (o) printTicket(receiptHTML(o, open(o)));
+  precuenta: ({ k, o }) => {
+    if (o && k) printDoc(open(o) ? 'pre' : 'rec', k, o);
   },
   editinfo: async ({ k, o }) => {
     if (!o) return;

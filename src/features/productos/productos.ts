@@ -5,10 +5,23 @@ import { arr, esc } from '../../core/utils';
 import { DB, writeErr } from '../../data/db';
 import { canEdit } from '../../domain/permissions';
 import type { Cfg, MenuItem } from '../../core/types';
+import { CFGK } from '../../data/practice';
 
 export function saveCfg(key: keyof Cfg): void {
-  localStorage.gpos7_cfg = JSON.stringify(S.cfg);
+  localStorage[CFGK] = JSON.stringify(S.cfg);
   DB.set(CFG + '/' + key, S.cfg[key]).catch(writeErr);
+}
+export function promosHTML() {
+  const cats = [...new Set(S.cfg.menu.map((m) => m.cat))];
+  return `<div class="bar"><h1>Listas de precios</h1><button class="btn go" data-act="addpromo">＋ Nueva lista</button></div><div class="sec"><h4>Promociones</h4><table class="t"><thead><tr><th>Nombre</th><th>Descuento %</th><th>Categorías (vacío = todo el menú)</th><th></th></tr></thead><tbody>${
+    arr(S.cfg.promos)
+      .map(
+        (p, i) =>
+          `<tr class="b-gray" style="cursor:default"><td><input data-pr="name" data-i="${i}" value="${esc(p.name)}" style="width:100%"></td><td><input data-pr="pct" data-i="${i}" value="${p.pct}" inputmode="numeric" style="width:70px"></td><td><input data-pr="cats" data-i="${i}" value="${esc(arr(p.cats).join(', '))}" placeholder="Todas" style="width:100%"></td><td><button class="btn sm" data-act="delpromo" data-i="${i}" aria-label="Eliminar lista de precios">✕</button></td></tr>`,
+      )
+      .join('') || '<tr><td class="no" colspan="4">Sin listas de precios</td></tr>'
+  }</tbody></table>
+ <p style="color:#888;font-size:12px">En cada pedido aparece "Lista de precios", como en Fudo. Al elegir una, se rebaja el % en los productos de esas categorías. Categorías: ${cats.map(esc).join(', ')}.</p></div>`;
 }
 export function zonesHTML() {
   return `<div class="bar"><h1>Zonas de envío</h1><button class="btn go" data-act="addzone2">＋ Nueva zona</button></div><div class="sec"><h4>Zonas</h4><table class="t"><thead><tr><th>Nombre</th><th>Costo de envío</th><th></th></tr></thead><tbody>${
@@ -62,6 +75,6 @@ export const prodRows = (l: MenuItem[]): string =>
     .join('') || '<tr><td class="no" colspan="6">Sin productos</td></tr>';
 export function saveMenu(): void {
   if (!canEdit()) return;
-  localStorage.gpos7_cfg = JSON.stringify(S.cfg);
+  localStorage[CFGK] = JSON.stringify(S.cfg);
   DB.set(CFG + '/menu', S.cfg.menu).catch(writeErr);
 }

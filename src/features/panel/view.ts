@@ -12,11 +12,13 @@ import {
   oItems,
   open,
   partsOf,
+  promoDisc,
   remaining,
   sub,
   total,
 } from '../../domain/orders';
 import { render, renderPanel } from '../../ui/render';
+import type { Order } from '../../core/types';
 
 export function panelHTML() {
   const s = S.sel;
@@ -71,6 +73,10 @@ export function panelHTML() {
     hb.push(
       `<button class="ib" title="${o.status === 'pagando' ? 'Volver a En curso' : 'Pedir cuenta (Pagando)'}" aria-label="${o.status === 'pagando' ? 'Volver a En curso' : 'Pedir cuenta (Pagando)'}" data-act="pagando">☑</button>`,
     );
+    if (o.type === 'mesa')
+      hb.push(
+        `<button class="ib" title="Cambiar o juntar mesa" aria-label="Cambiar o juntar mesa" data-act="movetbl">⇄</button>`,
+      );
   }
   hb.push(
     `<button class="ib" title="Imprimir ${isOpen ? 'precuenta' : 'ticket'}" data-act="precuenta" aria-label="Imprimir ${isOpen ? 'precuenta' : 'ticket'}">🧾</button>`,
@@ -78,6 +84,7 @@ export function panelHTML() {
   if (isOpen)
     hb.push(`<button class="ib" title="Editar datos" data-act="editinfo" aria-label="Editar datos">✎</button>`);
   const d = disc(o);
+  const pd = promoDisc(o);
   const dup = o.type === 'mesa' && isOpen ? mesaOrders(o.mesa as string) : [];
   const dupHTML =
     dup.length > 1
@@ -87,12 +94,12 @@ export function panelHTML() {
  ${
    isOpen
      ? `<div class="adh"><span>Adicionar</span></div><div class="adw"><button class="plus" data-act="catalog">+</button><input id="ps" placeholder="Buscar producto..." autocomplete="off"><div class="sugg" id="sugg" style="display:none"></div></div>
- <div class="favs">${favs.map((m) => `<button data-act="fav" data-id="${m.id}" title="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div>`
+ <div class="favs">${favs.map((m) => `<button data-act="fav" data-id="${m.id}" title="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div>${promoSelect(o)}`
      : ''
  }
  <div class="items">${lines || '<div style="padding:18px;color:#aaa;text-align:center">Sin productos</div>'}</div>
  ${unsent && isOpen ? `<div class="sendc"><button class="btn go" style="flex:1;padding:12px" data-act="send">🖨 Enviar comanda a cocina (${unsent})</button></div>` : ''}
- ${d || o.fee ? `<div class="subt"><span>Subtotal</span><span>${money(sub(o))}</span></div>${d ? `<div class="subt"><span>Descuento ${o.disc}%</span><span>-${money(d)}</span></div>` : ''}${o.fee ? `<div class="subt"><span>Envío</span><span>${money(o.fee)}</span></div>` : ''}` : ''}
+ ${d || o.fee || pd ? `<div class="subt"><span>Subtotal</span><span>${money(sub(o))}</span></div>${pd && o.promo ? `<div class="subt"><span>${esc(o.promo.name)} −${o.promo.pct}%</span><span>-${money(pd)}</span></div>` : ''}${d ? `<div class="subt"><span>Descuento ${o.disc}%</span><span>-${money(d)}</span></div>` : ''}${o.fee ? `<div class="subt"><span>Envío</span><span>${money(o.fee)}</span></div>` : ''}` : ''}
  <div class="tot"><span>Total:</span><b>${money(total(o))}</b></div>
  ${
    ps.length
@@ -120,6 +127,17 @@ export function panelHTML() {
  ${o.type === 'delivery' && !o.void && o.rider ? `<div class="acts" style="padding-top:0"><button class="btn" style="flex:1;background:#25d366;border-color:#1ebe5a;color:#fff;font-weight:700" data-act="wa">📲 Enviar pedido a ${esc(riderName(o.rider))} por WhatsApp</button></div>` : ''}
  ${o.type === 'delivery' && !o.void ? `<div class="acts" style="padding-top:0">${o.dstatus === 'prep' ? '<button class="btn" style="flex:1" data-act="dst" data-v="enviado">⇢ Marcar enviado</button>' : ''}${o.dstatus === 'enviado' ? '<button class="btn" style="flex:1" data-act="dst" data-v="entregado">✓ Marcar entregado</button>' : ''}</div>` : ''}
  ${isOpen && !live(o).length && !its.length ? `<div class="acts" style="padding-top:0"><button class="btn rd" style="flex:1" data-act="delempty">Eliminar pedido vacío</button></div>` : ''}`;
+}
+/** Selector "Lista de precios" (solo si hay listas creadas). */
+function promoSelect(o: Order): string {
+  const ps = arr(S.cfg.promos);
+  if (!ps.length) return '';
+  return `<div class="frm" style="padding:4px 18px 8px"><label>Lista de precios</label><select data-promo="1"><option value="">Precio normal</option>${ps
+    .map(
+      (p) =>
+        `<option value="${esc(p.id)}" ${o.promo && o.promo.id === p.id ? 'selected' : ''}>${esc(p.name)} (−${p.pct} %${arr(p.cats).length ? ' en ' + esc(arr(p.cats).join(', ')) : ''})</option>`,
+    )
+    .join('')}</select></div>`;
 }
 export function newFormHTML(type: string): string {
   const del = type === 'delivery';

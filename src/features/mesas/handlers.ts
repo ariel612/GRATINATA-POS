@@ -6,6 +6,7 @@ import type { Handlers } from '../../ui/actions';
 import { ask } from '../../ui/modal';
 import { render } from '../../ui/render';
 import { addTable } from './editor';
+import { moveTo, openMove } from './move';
 
 /** Acciones data-act de mesas. */
 export const handlers: Handlers = {
@@ -30,6 +31,12 @@ export const handlers: Handlers = {
       S.zone = r.z.trim();
       addTable('sq');
     }
+  },
+  movetbl: ({ k }) => {
+    if (k) openMove(k);
+  },
+  mvto: ({ d, k }) => {
+    if (k) return moveTo(k, d.id);
   },
   tbl: ({ d }) => {
     if (S.edit) return;

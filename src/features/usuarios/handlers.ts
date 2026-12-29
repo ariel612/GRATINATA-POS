@@ -2,7 +2,15 @@ import { pinOwner } from '../../domain/users';
 import { S, me } from '../../core/state';
 import { toast } from '../../core/toast';
 import type { Role } from '../../core/types';
-import { esc, sha } from '../../core/utils';
+import { clean, errMsg, esc, sha, withTO } from '../../core/utils';
+import { CFG } from '../../config/defaults';
+import { RT } from '../../core/runtime';
+import { DB, deviceTag, writeErr } from '../../data/db';
+import { fb } from '../../data/firebase';
+import { OFF } from '../../data/offline';
+import { PRAC } from '../../data/practice';
+import { canEdit } from '../../domain/permissions';
+import { saveCfg } from '../productos/productos';
 import type { Handlers } from '../../ui/actions';
 import { ask, confirmBox } from '../../ui/modal';
 import { render } from '../../ui/render';
@@ -48,6 +56,65 @@ export const handlers: Handlers = {
     if (dup) return toast('Ese PIN ya lo usa ' + dup.name + ': elige otro');
     u.h = await sha(r.p + ':' + u.id);
     if (saveUsers()) toast('PIN actualizado');
+  },
+  ston: async () => {
+    if (!canEdit()) return;
+    const r = await ask(
+      'Estación de impresión',
+      [{ id: 'n', label: 'Nombre de este equipo', value: 'PC del local' }],
+      'Usar como estación',
+    );
+    if (!r) return;
+    localStorage.gpos_station = '1';
+    S.cfg.station = { dev: deviceTag(), name: r.n.trim() || 'PC del local', ts: Date.now() };
+    saveCfg('station');
+    toast('Este equipo imprimirá todo lo que llegue', 3500);
+    render();
+  },
+  stoff: () => {
+    localStorage.removeItem('gpos_station');
+    S.cfg.station = null;
+    saveCfg('station');
+    render();
+  },
+  pracon: async () => {
+    if (
+      !(await confirmBox(
+        '¿Activar el <b>modo práctica</b> en este equipo? Verás una base de datos separada, sin las ventas reales.',
+        'Activar',
+      ))
+    )
+      return;
+    if (RT.FB && OFF.online) {
+      try {
+        const r = fb().D.ref(fb().db, 'practica/' + CFG);
+        const ex = await withTO(fb().D.get(r), 8000);
+        if (!ex.exists()) await withTO(fb().D.set(r, clean({ ...S.cfg, station: null })), 8000);
+      } catch (e) {
+        return toast('No se pudo preparar la práctica: ' + errMsg(e), 5000);
+      }
+    }
+    localStorage.gpos_prac = '1';
+    location.reload();
+  },
+  pracoff: () => {
+    localStorage.removeItem('gpos_prac');
+    location.reload();
+  },
+  pracwipe: async () => {
+    if (!PRAC) return;
+    if (
+      !(await confirmBox(
+        '¿Borrar todos los pedidos, comandas, clientes y cierres de <b>práctica</b>? Las ventas reales no se tocan.',
+        'Borrar práctica',
+        true,
+      ))
+    )
+      return;
+    DB.multi({ orders: null, tickets: null, customers: null, closings: null, closing_orders: null, counter: 0 }).catch(
+      writeErr,
+    );
+    toast('Práctica limpia');
   },
   deluser: async ({ d }) => {
     const u = S.cfg.users.find((x) => x.id === d.id);

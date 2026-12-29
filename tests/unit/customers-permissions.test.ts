@@ -41,7 +41,7 @@ describe('permisos por rol', () => {
     expect(isAdmin()).toBe(false);
     expect(modsFor()).toEqual(['rest', 'cocina', 'ventas', 'usuarios']);
     expect(subsFor('ventas').map((s) => s[0])).toEqual(['historial', 'ranking', 'fudo']);
-    expect(subsFor('usuarios').map((s) => s[0])).toEqual(['repartidores']);
+    expect(subsFor('usuarios').map((s) => s[0])).toEqual(['repartidores', 'equipo']);
   });
   it('cocina solo ve comandas', () => {
     S.user = { id: 'u3', name: 'K', role: 'cocina' };

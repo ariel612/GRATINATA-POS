@@ -1,6 +1,6 @@
 import { S } from '../core/state';
 import { arr, esc } from '../core/utils';
-import type { Item, ItemK, ModGroup, Order, OrderK, PartK } from '../core/types';
+import type { Item, ItemK, ModGroup, Order, OrderK, PartK, Promo } from '../core/types';
 
 /** Ítems de la orden con su clave, en orden de ingreso. */
 export const oItems = (o: Order): ItemK[] =>
@@ -26,10 +26,28 @@ export const extGroups = (pid: number | undefined): ModGroup[] => {
 };
 /** Subtotal (sin descuento ni envío). */
 export const sub = (o: Order): number => live(o).reduce((a, i) => a + lineAmt(i), 0);
-/** Monto del descuento (% sobre el subtotal, redondeado). */
-export const disc = (o: Order): number => Math.round(sub(o) * ((o.disc || 0) / 100));
-/** Total a cobrar: subtotal − descuento + envío. */
-export const total = (o: Order): number => sub(o) - disc(o) + (+o.fee || 0);
+/** Categoría de un producto del menú. */
+export const catOf = (pid: number | undefined): string | undefined => S.cfg.menu.find((m) => m.id === pid)?.cat;
+/** true si la lista de precios de la orden aplica a este ítem. */
+export const inPromo = (o: Order, i: Item): boolean =>
+  !!o.promo && +o.promo.pct > 0 && (!arr(o.promo.cats).length || arr(o.promo.cats).includes(catOf(i.pid) || ''));
+/** Factor de precio del ítem por la lista de precios (1 = sin promoción). */
+export const promoFactor = (o: Order, i: Item): number => (inPromo(o, i) ? 1 - +(o.promo as Promo).pct / 100 : 1);
+/** Monto rebajado por la lista de precios (redondeado). */
+export const promoDisc = (o: Order): number =>
+  o.promo
+    ? Math.round(
+        (live(o)
+          .filter((i) => inPromo(o, i))
+          .reduce((a, i) => a + lineAmt(i), 0) *
+          (+o.promo.pct || 0)) /
+          100,
+      )
+    : 0;
+/** Monto del descuento (% sobre el subtotal ya rebajado por la lista de precios, redondeado). */
+export const disc = (o: Order): number => Math.round((sub(o) - promoDisc(o)) * ((o.disc || 0) / 100));
+/** Total a cobrar: subtotal − lista de precios − descuento + envío. */
+export const total = (o: Order): number => sub(o) - promoDisc(o) - disc(o) + (+o.fee || 0);
 export const open = (o: Order): boolean => o.status !== 'cerrada' && !o.void;
 /** Pagos parciales (cuenta dividida), en orden. */
 export const partsOf = (o: Order): PartK[] =>

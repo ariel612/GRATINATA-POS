@@ -15,6 +15,8 @@ export interface Stats {
   people: number;
   mesaT: number;
   tips: number;
+  /** propinas por usuario que abrió/atendió el pedido */
+  tipBy: Dict<number>;
   open: number;
   voids: number;
   byType: Dict<number>;
@@ -46,7 +48,8 @@ export function stats(list: Order[]): Stats {
   const v = list.filter((o) => o.status === 'cerrada' && !o.void);
   const byType: Dict<number> = {},
     byPay: Dict<number> = {},
-    rank: Dict<RankRow> = {};
+    rank: Dict<RankRow> = {},
+    tipBy: Dict<number> = {};
   let people = 0,
     mesaT = 0,
     tips = 0;
@@ -58,6 +61,7 @@ export function stats(list: Order[]): Stats {
     });
     if (o.change) byPay['Efectivo'] = (byPay['Efectivo'] || 0) - o.change;
     tips += Number(o.tip) || 0;
+    if (o.tip) tipBy[o.user || '—'] = (tipBy[o.user || '—'] || 0) + Number(o.tip);
     if (o.type === 'mesa') {
       people += Number(o.people) || 0;
       mesaT += t;
@@ -79,6 +83,7 @@ export function stats(list: Order[]): Stats {
     people,
     mesaT,
     tips,
+    tipBy,
     open: list.filter(open).length,
     voids: list.filter((o) => o.void).length,
     byType,
