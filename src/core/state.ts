@@ -1,7 +1,7 @@
 import { DEF_TABLES, DEF_USERS, DEF_ZONES } from '../config/defaults';
 import { DEF_MODS, MENU } from '../config/menu';
 import { dayStr } from './utils';
-import type { Cfg, Customer, Dict, Order, OrderStatus, OrderType, SessionUser, Ticket } from './types';
+import type { Cfg, Customer, Dict, Order, OrderStatus, OrderType, SessionUser, Ticket, WebOrder } from './types';
 
 export type Selection =
   | { kind: 'order'; k: string; mesa?: string | null; type?: undefined }
@@ -53,6 +53,8 @@ export interface AppState {
   loaded: boolean;
   orders: Dict<Order>;
   tickets: Dict<Ticket>;
+  /** pedidos de la página web (pedidos_web/) */
+  web: Dict<WebOrder>;
   user: SessionUser | null;
   mod: string;
   sub: string;
@@ -82,6 +84,7 @@ export const S: AppState = {
   loaded: false,
   orders: {},
   tickets: {},
+  web: {},
   user: null,
   mod: 'rest',
   sub: 'mostrador',

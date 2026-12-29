@@ -13,6 +13,7 @@ import { handlers as cocina } from '../features/cocina/handlers';
 import { handlers as ventas } from '../features/ventas/handlers';
 import { handlers as fudo } from '../features/fudo/handlers';
 import { handlers as usuarios } from '../features/usuarios/handlers';
+import { handlers as web } from '../features/web/handlers';
 
 /** Registro de todas las acciones data-act de la app. */
 
@@ -31,5 +32,6 @@ for (const hs of [
   ventas,
   fudo,
   usuarios,
+  web,
 ])
   register(hs);

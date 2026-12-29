@@ -31,4 +31,6 @@ export const RT = {
   saving: false,
   /** último estado visto de cada comanda (para avisar cuando pasa a "listo") */
   prevTS: null as Record<string, string> | null,
+  /** pedidos web ya vistos (para avisar solo los nuevos) */
+  prevWeb: null as Record<string, boolean> | null,
 };

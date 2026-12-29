@@ -48,7 +48,7 @@ export function equipoHTML() {
    isAdmin()
      ? `<h4>Modo práctica</h4><div class="card" style="display:flex;flex-direction:column;gap:10px">
  <div style="color:#666">Usa una zona aparte de la base de datos para ensayar con varios equipos sin tocar las ventas reales. Se activa por equipo: actívalo en todos los equipos que participen. Copia el menú, los usuarios y las mesas actuales.</div>
- <div>${PRAC ? '<b style="color:#c47f00">🧪 Activado en este equipo</b> <button class="btn" data-act="pracoff">Volver al modo real</button> <button class="btn rd" data-act="pracwipe">Borrar pedidos de práctica</button>' : '<button class="btn" data-act="pracon">🧪 Activar modo práctica en este equipo</button>'}</div></div>`
+ <div>${PRAC ? '<b style="color:#c47f00">🧪 Activado en este equipo</b> <button class="btn" data-act="pracoff">Volver al modo real</button> <button class="btn rd" data-act="pracwipe">Borrar pedidos de práctica</button> <button class="btn go" data-act="websim">🌐 Simular pedido web</button>' : '<button class="btn" data-act="pracon">🧪 Activar modo práctica en este equipo</button>'}</div></div>`
      : ''
  }
  </div>`;

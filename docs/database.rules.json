@@ -13,26 +13,81 @@
         "status": {
           ".validate": "newData.val() === 'en_curso' || newData.val() === 'pagando' || newData.val() === 'cerrada'"
         },
-        "disc": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
-        "fee": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "disc": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "fee": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
         "items": {
           "$ik": {
-            "qty": { ".validate": "newData.isNumber() && newData.val() > 0" },
-            "price": { ".validate": "newData.isNumber() && newData.val() >= 0" }
+            "qty": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "price": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            }
           }
         }
       }
     },
-    "tickets": { ".read": "auth != null", ".write": "auth != null" },
-    "cfg7": { ".read": "auth != null", ".write": "auth != null" },
-    "customers": { ".read": "auth != null", ".write": "auth != null" },
-    "counter": { ".read": "auth != null", ".write": "auth != null", ".validate": "newData.isNumber()" },
-    "closings": { ".read": "auth != null", "$k": { ".write": "auth != null && !data.exists()" } },
-    "closing_orders": { ".read": "auth != null", "$k": { ".write": "auth != null && !data.exists()" } },
-    "historico": { ".read": "auth != null", ".write": false },
-    "practica": { ".read": "auth != null", ".write": "auth != null" },
-    "config": { ".read": "auth != null", ".write": false },
-    "station": { ".read": "auth != null", ".write": false },
-    "tabs": { ".read": "auth != null", ".write": false }
+    "tickets": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "pedidos_web": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null && data.exists() && newData.exists()",
+        "status": {
+          ".validate": "newData.val() === 'nuevo' || newData.val() === 'aceptado' || newData.val() === 'rechazado'"
+        }
+      }
+    },
+    "cfg7": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "customers": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "counter": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".validate": "newData.isNumber()"
+    },
+    "closings": {
+      ".read": "auth != null",
+      "$k": {
+        ".write": "auth != null && !data.exists()"
+      }
+    },
+    "closing_orders": {
+      ".read": "auth != null",
+      "$k": {
+        ".write": "auth != null && !data.exists()"
+      }
+    },
+    "historico": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "practica": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "config": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "station": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "tabs": {
+      ".read": "auth != null",
+      ".write": false
+    }
   }
 }

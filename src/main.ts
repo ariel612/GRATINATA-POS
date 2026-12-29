@@ -18,8 +18,9 @@ import { S, V7ST, me } from './core/state';
 import { toast } from './core/toast';
 import { $, arr, esc, money, parseCLP } from './core/utils';
 import type { Filters } from './core/state';
-import type { Cfg, Customer, Dict, ModGroup, Order, Promo, Role, Ticket } from './core/types';
+import type { Cfg, Customer, Dict, ModGroup, Order, Promo, Role, Ticket, WebOrder } from './core/types';
 import { stationScan } from './features/station/station';
+import { WEB, onWeb } from './features/web/web';
 import { DB, trySeed, writeErr } from './data/db';
 import { L } from './data/local';
 import { OFF, flush } from './data/offline';
@@ -158,6 +159,10 @@ DB.listen('tickets', (v: Dict<Ticket> | null) => {
   const n = Object.values(S.tickets).filter((t) => !t.kind).length;
   if (RT.lastT >= 0 && n > RT.lastT && S.user && S.mod === 'cocina') beep();
   RT.lastT = n;
+  softRender();
+});
+DB.listen(WEB, (v: Dict<WebOrder> | null) => {
+  onWeb(v, beep);
   softRender();
 });
 document.addEventListener('focusout', () => {

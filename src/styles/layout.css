@@ -370,3 +370,66 @@ table.t {
   text-align: center;
   flex: none;
 }
+
+/* Pedidos de la página web */
+.webbar {
+  background: #1f6feb;
+  color: #fff;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: webpul 1.6s ease-in-out infinite;
+}
+@keyframes webpul {
+  0%,
+  100% {
+    background: #1f6feb;
+  }
+  50% {
+    background: #1858c0;
+  }
+}
+.webbar .btn {
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .webbar {
+    animation: none;
+  }
+}
+.webc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.webh {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.webh span {
+  color: #777;
+}
+.webi {
+  margin: 0;
+  padding-left: 18px;
+}
+.webi small {
+  color: #666;
+}
+.webw {
+  background: #fff4d6;
+  border-left: 3px solid #f5a623;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.webf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.webf span {
+  margin-right: auto;
+}
