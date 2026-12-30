@@ -73,6 +73,8 @@ export interface AppState {
   conn: boolean;
   offline?: boolean;
   netErr: string;
+  /** la base rechazó la lectura: este equipo no está autorizado */
+  denied: boolean;
   authErr: string;
   mode: 'local' | 'firebase';
 }
@@ -101,6 +103,7 @@ export const S: AppState = {
   vsel: null,
   conn: true,
   netErr: '',
+  denied: false,
   authErr: '',
   mode: 'local',
 };

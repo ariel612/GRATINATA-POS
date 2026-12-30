@@ -1,3 +1,4 @@
+import { bloqueoHTML } from '../features/cuenta/cuenta';
 import { paintAddresses } from '../features/clientes/clientes';
 import { RT } from '../core/runtime';
 import { S, me } from '../core/state';
@@ -41,6 +42,10 @@ export function render() {
   const view = S.mod + '/' + S.sub,
     tops = view === RT.lastView ? scrollers().map((x) => x.scrollTop) : [];
   RT.lastView = view;
+  if (S.denied || /admin-restricted|operation-not-allowed/.test(S.authErr || '')) {
+    app.innerHTML = bloqueoHTML();
+    return;
+  }
   if (!S.user) {
     app.innerHTML = loginHTML();
     return;
@@ -56,7 +61,7 @@ export function render() {
   const nT = Object.values(S.tickets).filter((t) => t.status === 'nuevo' && !t.kind).length;
   let banner = '';
   if (S.mode === 'firebase' && (/permission/i.test(S.netErr) || (S.authErr && S.conn)))
-    banner = `<div class="banner"><b>Firebase rechazó el acceso.</b> En la consola de Firebase: (1) Authentication → Método de acceso → habilita <b>Anónimo</b>. (2) Realtime Database → Reglas → pega <code>{"rules":{".read":"auth != null",".write":"auth != null"}}</code> y publica.${S.authErr ? ' Detalle: ' + esc(S.authErr) : ''}</div>`;
+    banner = `<div class="banner"><b>Firebase rechazó el acceso.</b> Revisa docs/SECURITY.md.${S.authErr ? ' Detalle: ' + esc(S.authErr) : ''}</div>`;
   if (!banner && S.mode === 'local')
     banner = `<div class="banner"><b>⚠ No se pudo conectar con la base de datos (modo local).</b> Los pedidos que crees ahora quedan solo en este equipo: no llegan a cocina ni a otros equipos y no se sincronizan después. Revisa el internet y <button class="btn sm" data-act="reload">Reintentar</button></div>`;
   else if (!banner && S.mode === 'firebase') {

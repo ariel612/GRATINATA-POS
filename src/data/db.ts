@@ -39,6 +39,7 @@ export const DB = {
       (e) => {
         const x = e as Error & { code?: string };
         S.netErr = (x.code || '') + ' ' + (x.message || '');
+        if (/permission/i.test(S.netErr)) S.denied = true;
         render();
       },
     );
