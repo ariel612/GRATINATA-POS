@@ -139,8 +139,23 @@ export interface Client {
   fee?: number | string;
 }
 
+/** Una de las direcciones guardadas de un cliente (casa, trabajo…). */
+export interface Address {
+  label?: string;
+  street: string;
+  number?: string;
+  apt?: string;
+  hood?: string;
+  zone?: string;
+  fee?: number | string;
+  /** último pedido a esta dirección (ms) */
+  last?: number;
+}
+
 /** Cliente frecuente guardado en customers/{p+últimos 9 dígitos}. */
 export interface Customer extends Client {
+  /** hasta 3; los campos sueltos (street, number…) son los de la última usada */
+  addresses?: Address[];
   /** número de pedidos */
   n?: number;
   /** último pedido (ms) */

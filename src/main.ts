@@ -24,10 +24,10 @@ import { WEB, onWeb } from './features/web/web';
 import { DB, trySeed, writeErr } from './data/db';
 import { L } from './data/local';
 import { OFF, flush } from './data/offline';
-import { addr, custKey } from './domain/customers';
+import { addr, addressesOf, custKey } from './domain/customers';
 import { menuMatch, searchMenu } from './domain/search';
 import { canEdit } from './domain/permissions';
-import { custSearch, fillCustomer, newRider } from './features/clientes/clientes';
+import { custSearch, fillCustomer, newRider, paintAddresses } from './features/clientes/clientes';
 import { P, addPay, renderClose } from './features/cobro/cobro';
 import { beep } from './features/cocina/cocina';
 import { H, hLoad } from './features/fudo/fudo';
@@ -478,7 +478,7 @@ document.addEventListener('input', (e) => {
     s.innerHTML = r
       .map(
         (c) =>
-          `<div data-act="csel" data-k="${esc(c.k)}"><span><b>${esc(c.name)}</b><br><small>${esc(c.phone || '')} · ${esc(addr(c))}</small></span><small>${c.n || 0} ped.</small></div>`,
+          `<div data-act="csel" data-k="${esc(c.k)}"><span><b>${esc(c.name)}</b><br><small>${esc(c.phone || '')} · ${esc(addr(c))}${addressesOf(c).length > 1 ? ` · ${addressesOf(c).length} direcciones` : ''}</small></span><small>${c.n || 0} ped.</small></div>`,
       )
       .join('');
     s.style.display = 'block';
@@ -505,6 +505,7 @@ document.addEventListener('focusout', (e) => {
   if (t.name === 'phone' && t.form && t.form.dataset.form === 'new' && t.form.dataset.type === 'delivery') {
     const k = custKey({ phone: t.value });
     if (k && S.customers[k] && !(t.form.elements.namedItem('name') as El).value) fillCustomer(k);
+    else paintAddresses();
   }
 });
 document.addEventListener('keydown', (e) => {

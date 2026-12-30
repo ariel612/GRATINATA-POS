@@ -7,7 +7,7 @@ import type { Handlers } from '../../ui/actions';
 import { ask, confirmBox } from '../../ui/modal';
 import { render } from '../../ui/render';
 import { saveCfg } from '../productos/productos';
-import { fillCustomer, newRider, openWA, waText } from './clientes';
+import { blankAddress, deleteAddress, fillCustomer, newRider, openWA, pickAddress, waText } from './clientes';
 
 /** Acciones data-act de clientes. */
 export const handlers: Handlers = {
@@ -24,6 +24,11 @@ export const handlers: Handlers = {
   csel: ({ d }) => {
     fillCustomer(d.k);
   },
+  caddr: ({ d }) => {
+    pickAddress(+d.i);
+  },
+  caddrnew: () => blankAddress(),
+  caddrdel: ({ d }) => deleteAddress(+d.i),
   addrider: async () => {
     if (await newRider()) render();
   },

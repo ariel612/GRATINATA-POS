@@ -1,3 +1,4 @@
+import { paintAddresses } from '../features/clientes/clientes';
 import { RT } from '../core/runtime';
 import { S, me } from '../core/state';
 import { $, esc } from '../core/utils';
@@ -70,6 +71,7 @@ export function render() {
  <div class="subn">${subs.map((s) => `<button class="${S.sub === s[0] ? 'on' : ''}" data-act="sub" data-v="${s[0]}">${s[1]}</button>`).join('')}${S.mod === 'rest' && S.sub === 'mesas' ? `<div class="srch">⌕<input id="tq" placeholder="Ir a mesa" value="${esc(S.tq)}"></div>` : ''}</div>
  ${PRAC ? '<div class="prac">🧪 MODO PRÁCTICA: estos pedidos no son reales y no afectan las ventas</div>' : ''}${banner}${webBarHTML()}<div class="split" id="split">${safeBody()}</div>`;
   restoreDraft();
+  paintAddresses();
   scrollers().forEach((x, i) => {
     if (tops[i]) x.scrollTop = tops[i];
   });
@@ -125,5 +127,6 @@ export function renderPanel() {
   r.className = 'R' + ((S.mod === 'rest' ? S.sel : S.vsel) ? ' show' : '');
   r.innerHTML = S.mod === 'rest' ? panelHTML() : ventaPanel();
   restoreDraft();
+  paintAddresses();
   r.scrollTop = st;
 }

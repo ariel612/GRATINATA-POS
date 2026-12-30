@@ -245,3 +245,35 @@
 .frm .full {
   grid-column: 1/-1;
 }
+
+/* direcciones guardadas del cliente */
+#addrpick {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+#addrpick small {
+  width: 100%;
+  color: #777;
+}
+.achip {
+  display: inline-flex;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  background: #fff;
+}
+.achip button {
+  border: 0;
+  background: none;
+  padding: 8px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.achip button + button {
+  border-left: 1px solid #ddd;
+  color: #999;
+}
+.achip.on {
+  border-color: var(--gd);
+  box-shadow: 0 0 0 1px var(--gd);
+}
