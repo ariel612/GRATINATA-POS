@@ -9,7 +9,7 @@ import { dropDraft } from '../../ui/drafts';
 import type { AskField } from '../../ui/modal';
 import { ask, confirmBox } from '../../ui/modal';
 import { cancelHTML, printTicket } from '../../ui/print';
-import { localPrint, printDoc } from '../station/station';
+import { localPrint, printDoc, reprintComanda } from '../station/station';
 import { cancelInTickets } from '../../domain/tickets';
 import { render, renderList, renderPanel } from '../../ui/render';
 import { selOrder } from '../panel/view';
@@ -169,6 +169,9 @@ export const handlers: Handlers = {
         toast('Precuenta impresa · estado Pagando');
       }
     }
+  },
+  recmd: ({ k, o }) => {
+    if (o && k) reprintComanda(k, o);
   },
   precuenta: ({ k, o }) => {
     if (o && k) printDoc(open(o) ? 'pre' : 'rec', k, o);

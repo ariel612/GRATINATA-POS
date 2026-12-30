@@ -117,6 +117,7 @@ export function panelHTML() {
          )}${isOpen ? `<div class="tot" style="background:#3a3a3a"><span>Restante:</span><b>${money(remaining(o))}</b></div>` : ''}`
      : ''
  }
+ ${(o.type === 'mesa' || o.type === 'delivery') && !o.void && its.some((i) => i.sent && !i.canceled) ? `<div class="acts" style="padding-bottom:0"><button class="btn" style="flex:1" data-act="recmd">🖨 Reimprimir comanda de cocina</button></div>` : ''}
  <div class="acts">${
    isOpen
      ? `<button class="btn" data-act="disc">％ Descuento</button><button class="btn" data-act="split">⑃ Dividir cuenta</button><button class="btn dk" data-act="close">${o.type === 'mesa' ? 'Cerrar mesa ' + esc(mesaLabel(o.mesa)) : 'Cerrar Pedido'}</button>`

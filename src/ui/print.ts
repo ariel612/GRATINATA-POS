@@ -25,7 +25,7 @@ export const TH = (t: string): string => `<h1>GRATINATA PIZZA</h1><div class="c"
 /** Comanda de cocina. */
 export function kitchenHTML(t: Ticket): string {
   return (
-    TH('*** COMANDA COCINA ***') +
+    TH(t.reprint ? '*** REIMPRESIÓN COCINA ***' : '*** COMANDA COCINA ***') +
     `<div class="r big"><span>#${esc(t.num)}</span><span>${esc(t.where.toUpperCase())}${t.people ? ' · ' + t.people + 'p' : ''}</span></div><div>${dtStr(t.ts)} · ${esc(t.by)}</div><hr>` +
     arr(t.items)
       .map(
