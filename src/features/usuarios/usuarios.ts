@@ -3,6 +3,7 @@ import { S } from '../../core/state';
 import { arr, dayStr, esc } from '../../core/utils';
 import { DB, deviceTag, writeErr } from '../../data/db';
 import { ordersArr } from '../../domain/orders';
+import { cuentaHTML } from '../cuenta/cuenta';
 import { canEdit, isAdmin } from '../../domain/permissions';
 import { PRAC } from '../../data/practice';
 import { isMobile, isStation } from '../station/station';
@@ -38,6 +39,7 @@ export function equipoHTML() {
   const me = deviceTag();
   const ph = localStorage.gpos_printhere || 'auto';
   return `<div class="bar"><h1>Este equipo</h1><span style="font-weight:400">Código del equipo: <b>${esc(me)}</b></span></div><div class="sec">
+ ${S.mode === 'firebase' ? `<h4>Cuenta del local</h4><div class="card" style="display:flex;flex-direction:column;gap:8px">${cuentaHTML()}</div>` : ''}
  <h4>Impresión</h4><div class="card" style="display:flex;flex-direction:column;gap:10px">
  <div><b>Estación de impresión:</b> ${st ? `<b style="color:#2c9c5a">${esc(st.name || '')}</b> (equipo ${esc(st.dev)})${st.dev === me ? ' — <b>es este equipo</b>' : ''}` : '<span style="color:#888">ninguna</span>'}</div>
  <div style="color:#666">La estación es el PC del local con la impresora. Recibe e imprime sola las comandas, anulaciones y precuentas que se hagan desde cualquier celular. Debe quedar con el POS abierto.</div>

@@ -1,0 +1,9 @@
+{
+  "rules": {
+    ".read": "auth != null && root.child('autorizados').child(auth.uid).val() === true",
+    ".write": "auth != null && root.child('autorizados').child(auth.uid).val() === true",
+    "autorizados": {
+      ".validate": "false"
+    }
+  }
+}

@@ -28,7 +28,7 @@ const errCode = (e: unknown): string => {
 };
 
 /**
- * Carga el SDK (chunk aparte, import dinámico) e inicia sesión anónima.
+ * Carga el SDK (chunk aparte, import dinámico) y usa la sesión guardada del equipo (o anónima).
  * Si no carga en 10 s → modo local (localStorage), como el original.
  * VITE_FORCE_LOCAL=1 fuerza modo local (lo usan los tests e2e para no tocar producción).
  */
@@ -54,7 +54,9 @@ export async function initFirebase(): Promise<void> {
     RT.FB = { A, Au, D, app, auth: Au.getAuth(app), db: D.getDatabase(app) };
     S.mode = 'firebase';
     try {
-      await withTO(Au.signInAnonymously(fb().auth), 8000);
+      // no reemplazar la sesión guardada de la cuenta del local
+      await withTO(fb().auth.authStateReady(), 8000);
+      if (!fb().auth.currentUser) await withTO(Au.signInAnonymously(fb().auth), 8000);
     } catch (e) {
       S.authErr = errCode(e);
     }

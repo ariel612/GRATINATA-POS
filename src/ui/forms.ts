@@ -5,6 +5,7 @@ import { $, parseCLP } from '../core/utils';
 import { zoneName } from '../domain/customers';
 import { mesaOrder } from '../domain/orders';
 import { saveCustomer } from '../features/clientes/clientes';
+import { conectar } from '../features/cuenta/cuenta';
 import { createOrder } from '../features/orders/actions';
 import { selOrder } from '../features/panel/view';
 import { dropDraft } from './drafts';
@@ -13,6 +14,7 @@ import { render } from './render';
 /** Envío de formularios de la app (abrir mesa, nuevo pedido). */
 export async function submitForm(f: HTMLFormElement): Promise<void> {
   const d = Object.fromEntries(new FormData(f)) as Record<string, string>;
+  if (f.dataset.form === 'cuenta') return conectar(d.email, d.pass);
   if (f.dataset.form === 'opentable') {
     const id = S.sel?.mesa;
     if (!id) return;

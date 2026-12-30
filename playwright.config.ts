@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Tests de caracterización.
- * - proyecto "legacy": el index.html original (public/legacy/), fuente de verdad del comportamiento.
+ * - proyecto "legacy": el index.html original (tests/legacy/), fuente de verdad del comportamiento.
  * - proyecto "app": la versión modular (raíz). Debe comportarse igual que legacy.
  * Firebase se bloquea en tests/e2e/fixtures.ts → la app corre en "modo local" (localStorage).
  */
@@ -29,7 +29,8 @@ export default defineConfig({
     { name: 'app', use: { baseURL: BASE } },
   ],
   webServer: {
-    command: 'npx vite build --emptyOutDir && npx vite preview',
+    // la versión antigua se copia solo para los tests: no se publica
+    command: 'npx vite build --emptyOutDir && cp -r tests/legacy dist/legacy && npx vite preview',
     url: BASE + 'legacy/index.html',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

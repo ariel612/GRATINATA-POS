@@ -4,7 +4,7 @@ Punto de venta del restaurante Gratinata: mostrador, delivery, mesas, cocina (KD
 productos y usuarios. Funciona con **Firebase Realtime Database** y, si no hay conexión, en **modo local**
 (localStorage + cola de cambios que se suben al volver internet).
 
-> La versión anterior (un único `index.html`) sigue disponible en **`/legacy/`** como respaldo.
+> La versión anterior (un único `index.html`) ya no se publica; queda en `tests/legacy/` solo para las pruebas.
 > Ver [docs/MIGRATION.md](docs/MIGRATION.md).
 
 ## Requisitos
@@ -36,7 +36,7 @@ npm run e2e                              # Playwright: legacy vs. app nueva
 Los tests e2e **bloquean todo host que no sea 127.0.0.1** y compilan con `VITE_FORCE_LOCAL=1`: nunca se
 conectan a la base de producción. Corren dos proyectos:
 
-- **legacy**: el `index.html` original (`public/legacy/`). Es la referencia de comportamiento y genera las capturas.
+- **legacy**: el `index.html` original (`tests/legacy/`). Es la referencia de comportamiento y genera las capturas.
 - **app**: la versión modular. Tiene que comportarse y verse igual, salvo en los bugs corregidos
   (`tests/e2e/known-bugs.spec.ts`).
 
@@ -46,7 +46,7 @@ conectan a la base de producción. Corren dos proyectos:
 
 ```
 index.html            shell mínimo (#app, #modal, #toast, #ticket) que carga src/main.ts
-public/legacy/        versión anterior intacta (rollback)
+tests/legacy/         versión anterior (solo pruebas, no se publica)
 src/
   main.ts             arranque: config/usuario guardados, Firebase, listeners de datos y eventos
   styles/             CSS (mismo orden que el <style> original)

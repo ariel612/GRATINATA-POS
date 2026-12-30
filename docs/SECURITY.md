@@ -1,5 +1,7 @@
 # Seguridad de la base de datos (QA #4)
 
+> Pasos vigentes para cerrar la base: [SEGURIDAD_PASOS.md](SEGURIDAD_PASOS.md).
+
 > **Estado:** solo documentación. Este PR **no** cambia las reglas de Firebase ni la configuración del proyecto.
 > Antes de tocar nada, revisa las reglas actuales en la consola de Firebase (Realtime Database → Reglas).
 

@@ -4,7 +4,7 @@ import globals from 'globals';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'public/legacy/', 'test-results/', 'playwright-report/', 'tools/'] },
+  { ignores: ['dist/', 'coverage/', 'tests/legacy/', 'test-results/', 'playwright-report/', 'tools/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
