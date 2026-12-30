@@ -8,7 +8,7 @@ import { lnotify, lset } from '../../data/local';
 import { OFF } from '../../data/offline';
 import { PP } from '../../data/practice';
 import { RT } from '../../core/runtime';
-import { whereOf } from '../../domain/orders';
+import { oItems, whereOf } from '../../domain/orders';
 import { kitchenHTML, partHTML, printTicket, receiptHTML, voidHTML } from '../../ui/print';
 
 /*
@@ -62,6 +62,34 @@ export function printDoc(dt: DocType, k: string, o: Order, extra: { rec?: PartRe
   toast('Enviado a imprimir en ' + (S.cfg.station.name || 'la estación'), 2500);
 }
 
+/**
+ * Vuelve a imprimir para cocina lo ya enviado de un pedido. No crea una comanda nueva en la pantalla de
+ * cocina; si este equipo no imprime y hay estación, lo manda a la estación.
+ */
+export function reprintComanda(k: string, o: Order): void {
+  const its = oItems(o).filter((i) => i.sent && !i.canceled);
+  if (!its.length) return;
+  const t: Ticket = {
+    reprint: true,
+    ok: k,
+    num: o.num,
+    where: whereOf(o),
+    people: o.people || null,
+    ts: Date.now(),
+    status: 'entregado',
+    by: me().name,
+    note: o.note || '',
+    items: its.map((i) => ({ qty: i.qty, name: i.name, note: i.note || '', ext: arr(i.ext).map((e) => e.n) })),
+    printed: 0,
+  };
+  if (localPrint() || !S.cfg.station) {
+    printTicket(kitchenHTML(t));
+    return;
+  }
+  DB.multi({ ['tickets/' + DB.key('tickets')]: { ...t, kind: 'doc', dt: 'cmd' } }).catch(writeErr);
+  toast('Comanda enviada a imprimir en ' + (S.cfg.station.name || 'la estación'), 2500);
+}
+
 /** Marca la impresión como tomada por este equipo (true = le toca imprimir). */
 async function claimPrint(tk: string): Promise<boolean> {
   if (!RT.FB) {
@@ -96,7 +124,7 @@ export function stationScan(): void {
         return;
       }
       if (t.kind === 'void') printTicket(voidHTML(t, arr(t.items)));
-      else if (t.kind === 'doc') {
+      else if (t.kind === 'doc' && t.dt !== 'cmd') {
         const o = S.orders[t.ok];
         if (o) printTicket(docHTML(t.dt || 'rec', o, t.rec, t.n));
       } else printTicket(kitchenHTML(t));

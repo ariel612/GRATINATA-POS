@@ -91,3 +91,52 @@ test.describe('mejoras: salón, caja y precios', () => {
     expect(await app.prints()).toBe(before);
   });
 });
+
+test.describe('reimprimir comanda de cocina', () => {
+  test.beforeEach(() => {
+    test.skip(test.info().project.name === 'legacy', 'función nueva');
+  });
+
+  test('en una mesa: aparece tras enviar y vuelve a imprimir sin duplicar en cocina', async ({ app, page }) => {
+    await app.login();
+    await app.openMesa('1', 2);
+    await app.addBySearch('margarita');
+    await expect(page.locator('[data-act="recmd"]')).toHaveCount(0);
+    await page.click('[data-act="send"]');
+    const before = await app.prints();
+    await page.click('[data-act="recmd"]');
+    await expect.poll(() => app.prints()).toBe(before + 1);
+    await expect(page.locator('#ticket')).toContainText('REIMPRESIÓN COCINA');
+    await expect(page.locator('#ticket')).toContainText(/Margarita/i);
+    await app.goto('cocina');
+    await expect(page.locator('.kc')).toHaveCount(1);
+  });
+
+  test('con estación, un equipo que no imprime la manda a la estación', async ({ app, page }) => {
+    await page.addInitScript(() => {
+      localStorage.gpos_printhere = '0';
+    });
+    await app.login();
+    await app.openMesa('1', 2);
+    await app.addBySearch('margarita');
+    await page.click('[data-act="send"]');
+    await page.evaluate(() => {
+      const root = JSON.parse(localStorage.gpos7);
+      root.cfg7.station = { dev: 'ZZ', name: 'PC del local', ts: 0 };
+      localStorage.gpos7 = JSON.stringify(root);
+    });
+    await page.reload();
+    await app.goto('rest', 'mesas');
+    await page.locator('[data-act="tbl"][data-id="m1"]').click();
+    const before = await app.prints();
+    await page.click('[data-act="recmd"]');
+    await expect(app.toast()).toContainText('PC del local');
+    expect(await app.prints()).toBe(before);
+    const jobs = await page.evaluate(() =>
+      Object.values(JSON.parse(localStorage.gpos7).tickets as Record<string, { dt?: string }>).filter(
+        (t) => t.dt === 'cmd',
+      ),
+    );
+    expect(jobs).toHaveLength(1);
+  });
+});

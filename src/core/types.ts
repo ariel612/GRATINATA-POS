@@ -198,7 +198,7 @@ export interface TicketItem {
   reason?: string;
 }
 /** Documento que la estación de impresión debe imprimir (no es una comanda de cocina). */
-export type DocType = 'pre' | 'rec' | 'part';
+export type DocType = 'pre' | 'rec' | 'part' | 'cmd';
 export interface Ticket {
   /** clave de la orden */
   ok: string;
@@ -215,6 +215,8 @@ export interface Ticket {
   /** ms en que se imprimió (0 = pendiente para la estación de impresión) */
   printed?: number;
   dt?: DocType;
+  /** comanda vuelta a imprimir: se marca para que cocina no la prepare dos veces */
+  reprint?: boolean;
   /** pago parcial a imprimir (dt = 'part') */
   rec?: Partial<Part> & Pick<Part, 'amount'>;
   n?: number;
