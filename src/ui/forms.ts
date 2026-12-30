@@ -47,7 +47,7 @@ export async function submitForm(f: HTMLFormElement): Promise<void> {
       rider: d.rider || null,
       zone: t === 'delivery' ? zoneName(d.zone) : null,
     });
-    saveCustomer(client, t === 'delivery' ? fee : null, d.zone && d.zone !== '__manual' ? d.zone : null);
+    saveCustomer(client, t === 'delivery' ? fee : null, d.zone && d.zone !== '__manual' ? d.zone : null, d.alabel);
     if (k) {
       dropDraft(t);
       S.sel = { kind: 'order', k };

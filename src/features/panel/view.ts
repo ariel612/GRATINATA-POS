@@ -148,7 +148,7 @@ export function newFormHTML(type: string): string {
  <label>Nombre${del ? ' *' : ''}</label><input name="name" ${del ? 'required' : ''} autofocus>
  ${
    del
-     ? `<label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Zona de envío *</label><select name="zone" data-zsel="1" required data-msg="Elige la zona de envío"><option value="">— Elegir zona —</option>${arr(
+     ? `<div class="full" id="addrpick" style="display:none"></div><label>Dirección *</label><input name="street" placeholder="Calle" required><span></span><div style="display:flex;gap:6px"><input name="number" placeholder="Número"><input name="apt" placeholder="Piso / Depto"></div><span></span><input name="hood" placeholder="Barrio"><label>Guardar como</label><select name="alabel"><option value="">—</option><option>Casa</option><option>Trabajo</option><option>Otra</option></select><label>Zona de envío *</label><select name="zone" data-zsel="1" required data-msg="Elige la zona de envío"><option value="">— Elegir zona —</option>${arr(
          S.cfg.zones,
        )
          .map((z) => `<option value="${esc(z.id)}">${esc(z.name)} · ${z.fee ? money(z.fee) : 'Gratis'}</option>`)
